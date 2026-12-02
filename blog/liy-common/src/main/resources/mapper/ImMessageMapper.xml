@@ -12,7 +12,7 @@
         SELECT u.avatar as fromUserAvatar, u.nickname as fromUserNickname,im.*
         FROM b_im_message im
                  left join b_user u on im.from_user_id = u.id
-        where im.to_user_id is null
+        where im.to_user_id is null and im.code = 2
         order by im.create_time desc
     </select>
     <select id="selectPublicOnlineUserList" resultType="com.liy.vo.user.ImOnlineUserVO">
@@ -25,8 +25,10 @@
         SELECT u.avatar as fromUserAvatar, u.nickname as fromUserNickname, im.*
         FROM b_im_message im
                  left join b_user u on im.from_user_id = u.id
-        where (im.to_user_id = #{fromUserId} OR im.from_user_id = #{fromUserId})
-          and (im.to_user_id = #{toUserId} OR im.from_user_id = #{toUserId})
+        where im.code = 1 and (
+            (im.from_user_id = #{fromUserId} and im.to_user_id = #{toUserId})
+            or (im.from_user_id = #{toUserId} and im.to_user_id = #{fromUserId})
+        )
         order by im.create_time desc
     </select>
     <select id="selectListReadByUserId" resultType="java.lang.Integer">

@@ -2,6 +2,8 @@ package com.liy;
 
 import com.liy.im.WebSocketChanneInitializer;
 import com.liy.im.WebSocketConstant;
+import com.liy.im.SocketTickets;
+import io.netty.util.concurrent.DefaultEventExecutorGroup;
 import com.liy.im.WebSocketInfoService;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
@@ -20,8 +22,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -47,42 +47,34 @@ public class Application {
                 "External: \thttp://" + ip + ":" + port + path + "/\n\t" +
                 "Knife4j-ui: \thttp://" + ip + ":" + port + path + "/doc.html\n\t" +
                 "----------------------------------------------------------");
-        startNettyMsgServer();
+        startNettyMsgServer(application.getBean(SocketTickets.class));
 
     }
 
-    private static void startNettyMsgServer() {
+    private static void startNettyMsgServer(SocketTickets tickets) {
         // 使用多Reactor多线程模型，EventLoopGroup相当于线程池，内部维护一个或多个线程（EventLoop），每个EventLoop可处理多个Channel（单线程处理多个IO任务）
         // 创建主线程组EventLoopGroup，专门负责建立连接
         EventLoopGroup bossGroup = new NioEventLoopGroup(1);
         // 创建子线程组，专门负责IO任务的处理
         EventLoopGroup workGroup = new NioEventLoopGroup();
+        DefaultEventExecutorGroup ticketWorkers = new DefaultEventExecutorGroup(4);
         try {
             ServerBootstrap b = new ServerBootstrap();
             b.group(bossGroup, workGroup);
             b.channel(NioServerSocketChannel.class);
-            b.childHandler(new WebSocketChanneInitializer());
+            b.childHandler(new WebSocketChanneInitializer(tickets, ticketWorkers));
             System.out.println("服务端开启等待客户端连接....");
             Channel ch = b.bind(WebSocketConstant.WEB_SOCKET_PORT).sync().channel();
 
-            //创建一个定长线程池，支持定时及周期性任务执行
-            ScheduledExecutorService executorService = Executors.newScheduledThreadPool(3);
-            WebSocketInfoService webSocketInfoService = new WebSocketInfoService();
-            //定时任务:扫描所有的Channel，关闭失效的Channel
-            executorService.scheduleAtFixedRate(webSocketInfoService::scanNotActiveChannel,
-                    3, 60, TimeUnit.SECONDS);
-
-            //定时任务:向所有客户端发送Ping消息
-            executorService.scheduleAtFixedRate(webSocketInfoService::sendPing,
-                    3, 10, TimeUnit.SECONDS);
-
+            WebSocketInfoService sessions = new WebSocketInfoService();
+            ch.eventLoop().scheduleAtFixedRate(sessions::sendPing, 3, 10, TimeUnit.SECONDS);
             ch.closeFuture().sync();
 
 
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
-//            //退出程序
+            ticketWorkers.shutdownGracefully();
             bossGroup.shutdownGracefully();
             workGroup.shutdownGracefully();
         }

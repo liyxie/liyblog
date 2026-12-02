@@ -1,9 +1,10 @@
 <template>
   <div class="im-main container">
-    <div id="im" class="im-warpper">
+    <div id="im" class="im-warpper" @contextmenu.prevent>
       <el-card class="itemBox">
         <!-- 标题 -->
         <div class="title">{{ title }}</div>
+        <el-button v-if="user && disconnected" @click="connect(user.id)">聊天连接已断开，重新连接</el-button>
         <div class="messageBox" id="messageBox" ref="messageContainer">
           <!-- 加载更多 -->
           <div class="more noSelect hand-style" v-show="pageData.pageNo < totalPage">
@@ -13,11 +14,11 @@
             <div @click="handleMore" v-else>加载更多</div>
           </div>
           <!-- 消息内容框 -->
-          <div class="messageItem" v-for="(item, index) in messageList" :key="index">
+          <div class="messageItem" v-for="item in messageList" :key="item.id">
             <!-- 左边消息框 别人发送的消息 -->
             <div :class="item.isWithdraw ? 'withdraw' : 'left'" v-if="user && item.fromUserId != user.id">
               <img class="noSelect" v-lazy="item.fromUserAvatar" :key="item.fromUserAvatar"
-                @click="handleToUserMain(item.fromUserId)" />
+                />
               <div class="info">
                 <div class="nickname noSelect userInfo">
                   {{ item.fromUserNickname }}
@@ -39,8 +40,8 @@
                     </el-icon> {{ item.createTimeStr }}</span>
                 </div>
 
-                <span v-if="!item.isWithdraw" v-html="item.content" class="messageContent"
-                  @contextmenu.prevent="openMenu($event, item, index)">
+                <span v-if="!item.isWithdraw" v-safe-html="item.content" class="messageContent"
+                  @contextmenu.prevent="openMenu($event, item)">
                 </span>
                 <span class="noSelect" v-else style="color: var(--text-color)">
                   " {{ item.fromUserNickname }} " 撤回了一条消息
@@ -73,8 +74,8 @@
                     <span class="noSelect">{{ item.fromUserNickname }}</span>
                   </div>
 
-                  <div v-if="!item.isWithdraw" v-html="item.content" class="nowMessageContent"
-                    @contextmenu.prevent="openMenu($event, item, index)"></div>
+                  <div v-if="!item.isWithdraw" v-safe-html="item.content" class="nowMessageContent"
+                    @contextmenu.prevent="openMenu($event, item)"></div>
                   <div style="color: var(--text-color)" v-else class="noSelect">
                     " {{ item.fromUserNickname }} " 撤回了一条消息
                   </div>
@@ -123,14 +124,14 @@
               <i class="iconfont icon-fanyi"></i>翻译
             </div>
           </li>
-          <li @click="handlePrivate" v-if="message && message.fromUserId != user.id">
+          <li @click="handlePrivate" v-if="message && user && message.fromUserId != user.id">
             <div class="menuitem hand-style">
               <el-icon>
                 <ChatDotRound />
               </el-icon>私信
             </div>
           </li>
-          <li @click="doWithdraw" v-if="message && message.fromUserId == user.id">
+          <li @click="doWithdraw" v-if="message && user && message.fromUserId == user.id">
             <div class="menuitem hand-style">
               <i class="iconfont icon-chehui"></i>撤回
             </div>
@@ -162,9 +163,9 @@
       <!-- 房间列表 -->
       <div class="online">
         <ul class="online-item">
-          <li ref="roomRef" :class="!index ? 'onlineLi hand-style active' : 'onlineLi hand-style'
-            " v-for="(item, index) in roomList" :key="index">
-            <div class="room-list-item" @click="selectUserIm(item, index)">
+          <li class="onlineLi hand-style" :class="{ active: item.receiveId === selectUserOnline?.receiveId }"
+            v-for="(item, index) in roomList" :key="item.receiveId || 'group'">
+            <div class="room-list-item" @click="selectUserIm(item)">
               <div class="room-list-item">
                 <img class="img" :src="item.avatar" alt="" />
                 <div class="roomName">
@@ -184,13 +185,13 @@
         </ul>
       </div>
     </div>
-    <el-dialog :lock-scroll="false" title="粘贴图片" v-model="imgDialogVisible" width="30%" center>
+    <el-dialog :lock-scroll="false" title="粘贴图片" v-model="imgDialogVisible" @closed="clearPastedImage" width="30%" center>
       <div style="width: 100%" id="dialogImg">
-        <div v-html="textImg"></div>
+        <img v-if="previewUrl" :src="previewUrl" alt="待发送的图片" />
       </div>
       <span class="dialog-footer">
         <el-button size="small" @click="imgDialogVisible = false">取 消</el-button>
-        <el-button size="small" type="primary" @click="uploadSectionFile(null)">发 送</el-button>
+        <el-button size="small" type="primary" @click="uploadSectionFile({ file: pastedImage })">发 送</el-button>
       </span>
     </el-dialog>
     <image-preview :img="images"></image-preview>
@@ -198,9 +199,9 @@
 </template>
 
 <script setup name='chat'>
-let socket;
 import { upload } from "@/api";
 import {
+  getSocketTicket,
   getImHistory,
   getUserImHistoryList,
   send,
@@ -231,16 +232,16 @@ const top = ref(0);
 const left = ref(0);
 const text = ref("");
 const messageList = ref([]);
-const files = ref([]);
 const emojiShow = ref(false);
-const user = ref(userStore.getUserInfo);
+const user = computed(() => userStore.getUserInfo);
 const totalPage = ref(0);
 const isBackTop = ref(false);
 const message = ref(null);
-const textImg = ref(null);
+const pastedImage = ref(null);
+const previewUrl = ref("");
 const selectIndex = ref(null);
 const title = ref("交流群");
-const lastIndex = ref(null);
+
 const pageData = ref({
   pageNo: 1,
   pageSize: 10,
@@ -263,14 +264,10 @@ const lastEditRange = ref(null);
 const RegEx = ref(/(?<=(img src="))[^"]*?(?=")/gims);
 const images = ref({});
 const inputRef = ref();
-const roomRef = ref();
 const messageContainer = ref();
 
 onMounted(() => {
   document.addEventListener("click", handleClose);
-  document.getElementById("im").oncontextmenu = new Function(
-    "event.returnValue=false"
-  );
   inputRef.value.onclick = () => {
     // 获取选定对象
     let selection = window.getSelection();
@@ -283,29 +280,35 @@ onMounted(() => {
 });
 function updateContent(event) {
   let selection = window.getSelection();
-  lastEditRange.value = selection.getRangeAt(0);
-  if (event.target.innerText.indexOf("img") != -1) {
-    textImg.value = event.target.innerText;
-    event.target.innerText = null;
+  if (selection.rangeCount > 0) lastEditRange.value = selection.getRangeAt(0);
+}
+function clearPastedImage() {
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
+  previewUrl.value = "";
+  pastedImage.value = null;
+}
+function optimizePasteEvent(e) {
+  e.preventDefault();
+  const image = Array.from(e.clipboardData?.files || []).find(file => file.type.startsWith("image/"));
+  if (image) {
+    clearPastedImage();
+    pastedImage.value = image;
+    previewUrl.value = URL.createObjectURL(image);
     imgDialogVisible.value = true;
     return;
   }
-}
-function optimizePasteEvent(e) {
-  // 监听粘贴内容到输入框事件，对内容进行处理 处理掉复制的样式标签，只拿取文本部分
-  e.stopPropagation();
-  e.preventDefault();
-  let text = "",
-    event = e.originalEvent || e;
-  if (event.clipboardData && event.clipboardData.getData) {
-    text = event.clipboardData.getData("text/plain");
-  } else if (window.clipboardData && window.clipboardData.getData) {
-    text = window.clipboardData.getData("text");
-  }
+  const text = e.clipboardData?.getData("text/plain") || "";
   if (document.queryCommandSupported("insertText")) {
     document.execCommand("insertText", false, text);
   } else {
-    document.execCommand("paste", false, text);
+    const selection = window.getSelection();
+    if (!selection.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const node = document.createTextNode(text);
+    range.insertNode(node);
+    range.setStartAfter(node);
+    range.collapse(true);
   }
 }
 //搜索
@@ -327,6 +330,7 @@ function closeRoom(id, index) {
         return;
       }
       deleteRoom(id).then((res) => {
+        if (roomList.value[index]?.receiveId === selectUserOnline.value?.receiveId) selectUserIm(roomList.value[0]);
         roomList.value.splice(index, 1);
 
         proxy.$modal.msgSuccess("删除成功");
@@ -339,41 +343,22 @@ function closeRoom(id, index) {
 
 //发送图片
 function uploadSectionFile(param) {
-  var formData = new FormData();
-  if (!param) {
-    var dialogImg = document.getElementById("dialogImg");
-    var images = dialogImg.getElementsByTagName("img");
-    // 提取每个图片的Base64数据，并添加到FormData对象中
-    for (var i = 0; i < images.length; i++) {
-      var imgSrc = images[i].getAttribute("src");
-
-      var base64Data = imgSrc.split(",")[1];
-      const byteCharacters = atob(base64Data);
-      const byteArrays = [];
-      for (let offset = 0; offset < byteCharacters.length; offset += 512) {
-        const slice = byteCharacters.slice(offset, offset + 512);
-        const byteNumbers = new Array(slice.length);
-        for (let i = 0; i < slice.length; i++) {
-          byteNumbers[i] = slice.charCodeAt(i);
-        }
-        const byteArray = new Uint8Array(byteNumbers);
-        byteArrays.push(byteArray);
-      }
-      const blob = new Blob(byteArrays, { type: "image/jpeg" });
-      formData.append("images[]", blob, "image" + i + ".jpg"); // 根据实际的文件名进行调整
-      formData.append("multipartFile", blob, Date.now() + ".jpg");
-    }
-  } else {
-    files.value = param.file;
-    formData.append("multipartFile", files.value);
-  }
-
+  if (!param.file) return;
+  if (!user.value) { userStore.setLoginFlag(true); return; }
+  const session = connectionVersion;
+  const roomId = selectUserOnline.value?.receiveId;
+  const formData = new FormData();
+  formData.append("multipartFile", param.file);
   upload(formData)
     .then((res) => {
+      if (session !== connectionVersion || roomId !== selectUserOnline.value?.receiveId) return;
       //上传之后发送消息
-      let content = `<img src="${res.data}" alt="" class="messageImg" style="width: 150px;height: 150px;">`;
-      doSend(content, 2);
-      imgDialogVisible.value = false;
+      const image = document.createElement("img");
+      image.src = res.data;
+      image.alt = "";
+      image.className = "messageImg";
+      const content = image.outerHTML;
+      return doSend(content, 2).then(sent => { if (sent) imgDialogVisible.value = false; });
     })
     .catch((err) => { });
 }
@@ -382,75 +367,54 @@ function splitIpAddress(address) {
   return address.split("|")[1];
 }
 //选择用户单聊
-function selectUserIm(item, index) {
-  if (lastIndex.value != null) {
-    if (lastIndex.value == index) {
-      return;
-    }
-    roomRef.value[lastIndex.value].className = "onlineLi hand-style";
-
-  }
-  roomRef.value[0].className = "onlineLi hand-style";
-  roomRef.value[index].className += " active";
-  lastIndex.value = index;
-
-  pageData.value.pageNo = 1;
-  //为空则是群聊
-  if (!item.receiveId) {
-    title.value = "交流群";
-    messageList.value = [];
-    selectUserOnline.value = null;
-    doGetHistoryList();
-    return;
-  }
-  title.value = item.nickname;
-  pageData.value.fromUserId = user.value.id;
-  pageData.value.toUserId = item.receiveId;
+function selectUserIm(item) {
+  if (!user.value || item.receiveId === selectUserOnline.value?.receiveId) return;
+  selectUserOnline.value = item.receiveId ? item : null;
+  title.value = item.receiveId ? item.nickname : "交流群";
   messageList.value = [];
-  selectUserOnline.value = item;
-  getUserImHistoryList(pageData.value).then((res) => {
-    let arr = res.data.records;
-    for (let i = arr.length - 1; i >= 0; i--) {
-      messageList.value.push(arr[i]);
-    }
-    totalPage.value = res.data.pages;
-  });
-  //修改为已读
-  read(item.receiveId);
-  item.readNum = 0;
+  totalPage.value = 0;
+  pageData.value.pageNo = 1;
+  loadHistory(1);
+  if (item.receiveId) {
+    read(item.receiveId);
+    item.readNum = 0;
+  }
 }
 //右击
-function openMenu(e, item, index) {
+function openMenu(e, item) {
   var x = e.pageX; //这个应该是相对于整个浏览器页面的x坐标，左上角为坐标原点（0,0）
   var y = e.pageY; //这个应该是相对于整个浏览器页面的y坐标，左上角为坐标原点（0,0）
   top.value = y;
   left.value = x;
   visible.value = true; //显示菜单
   message.value = item;
-  message.value.index = index;
 }
 
 //撤回
 function doWithdraw() {
-  let msg = {
-    code: selectUserOnline.value == null ? 2 : 1,
-    content: "消息已撤回",
-    fromUserId: message.value.fromUserId,
-    id: message.value.id,
-    index: message.value.index,
-    isRead: 0,
-    isWithdraw: 1,
-    toUserId: message.value.toUserId,
-    type: 1,
-  };
-  // 将组装好的json发送给服务端，由服务端进行转发
-  withdraw(msg).then((re) => { });
+  withdraw({ id: message.value.id });
 }
 //私信
-function handlePrivate() {
-  addRoom(message.value.fromUserId).then((res) => {
-    roomList.value.push(res.data);
-  });
+async function handlePrivate() {
+  const userId = message.value.fromUserId;
+  const version = connectionVersion;
+  let room = roomList.value.find(item => item.receiveId == userId);
+  if (!room) {
+    const { data } = await addRoom(userId);
+    if (version !== connectionVersion) return;
+    if (data?.receiveId) {
+      room = roomList.value.find(item => item.receiveId == userId);
+      if (!room) {
+        room = data;
+        roomList.value.push(room);
+      }
+    } else {
+      await refreshRooms(version);
+      if (version !== connectionVersion) return;
+      room = roomList.value.find(item => item.receiveId == userId);
+    }
+  }
+  if (room) selectUserIm(room);
 }
 //翻译
 function translate() {
@@ -477,36 +441,30 @@ function closeMenu() {
 }
 //加载更多消息
 function handleMore() {
-  pageData.value.pageNo++;
-  isBackTop.value = true;
-  isLoding.value = true;
-  if (selectUserOnline.value) {
-    getUserImHistoryList(pageData.value).then((res) => {
-      let arr = res.data.records;
-      for (let i = 0; i < arr.length; i++) {
-        messageList.value.unshift(arr[i]);
-      }
-      isLoding.value = false;
-    });
-    return;
-  }
-  getImHistory(pageData.value).then((res) => {
-    let arr = res.data.records;
-    for (let i = 0; i < arr.length; i++) {
-      messageList.value.unshift(arr[i]);
-    }
-    isLoding.value = false;
-  });
+  if (!isLoding.value) loadHistory(pageData.value.pageNo + 1);
 }
-//获取群聊历史记录
-function doGetHistoryList() {
-  getImHistory(pageData.value).then((res) => {
-    let arr = res.data.records;
-    for (let i = arr.length - 1; i >= 0; i--) {
-      messageList.value.push(arr[i]);
-    }
-    totalPage.value = res.data.pages;
-  });
+let historyVersion = 0;
+async function loadHistory(pageNo) {
+  const version = ++historyVersion;
+  const toUserId = selectUserOnline.value?.receiveId;
+  const params = { pageNo, pageSize: pageData.value.pageSize };
+  isLoding.value = true;
+  try {
+    const { data } = toUserId
+      ? await getUserImHistoryList({ ...params, fromUserId: user.value.id, toUserId })
+      : await getImHistory(params);
+    if (version !== historyVersion) return;
+    const shown = new Set(messageList.value.map(item => item.id));
+    const older = data.records.filter(item => !shown.has(item.id)).reverse();
+    isBackTop.value = pageNo > 1;
+    messageList.value.unshift(...older);
+    pageData.value.pageNo = pageNo;
+    totalPage.value = data.pages;
+  } catch {
+    if (version === historyVersion) proxy.$modal.msgWarning("聊天记录加载失败");
+  } finally {
+    if (version === historyVersion) isLoding.value = false;
+  }
 }
 //Enter事件
 function handkeyEnter(event) {
@@ -559,6 +517,7 @@ function handleChooseEmoji(value) {
   // 创建一个img标签（表情）
   let img = document.createElement("img");
   img.src = value.url;
+  img.width = parseInt(value.width, 10) || 25;
   img.style.verticalAlign = "middle";
   img.style.marginLeft = "2px";
   img.style.marginRight = "2px";
@@ -595,7 +554,7 @@ function handleChooseEmoji(value) {
   }
 }
 //发送消息
-function doSend(content, type) {
+async function doSend(content, type = 1) {
   if (typeof WebSocket == "undefined") {
     console.log("您的浏览器不支持WebSocket");
     return;
@@ -636,112 +595,98 @@ function doSend(content, type) {
     };
   }
 
-  //发送消息
-  send(message);
-  // 构建消息内容，本人消息
-  inputRef.value.innerText = null;
+  const editor = inputRef.value;
+  const draft = editor.innerHTML;
+  try { await send(message); } catch { return false; }
+  if (type === 1 && editor.innerHTML === draft) editor.replaceChildren();
+  return true;
 }
-//初始化socket
-function init() {
-  if (!user.value) {
-    proxy.$modal.msgWarning("登录才能进行群聊");
-    return;
+
+let socket;
+let connectionVersion = 0;
+const disconnected = ref(false);
+
+function closeSocket() {
+  connectionVersion++;
+  if (!socket) return;
+  socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
+  socket.close();
+  socket = null;
+}
+
+async function connect(userId) {
+  closeSocket();
+  const version = connectionVersion;
+  disconnected.value = false;
+  if (userId == null) return;
+  try {
+    const { data: ticket } = await getSocketTicket();
+    if (version !== connectionVersion || user.value?.id !== userId) return;
+    const url = new URL(websoketUrl.value);
+    url.searchParams.set("ticket", ticket);
+    socket = new WebSocket(url);
+    socket.onmessage = receiveMessage;
+    socket.onopen = () => {
+      loadHistory(1);
+      refreshRooms(version);
+    };
+    socket.onclose = socket.onerror = () => { disconnected.value = true; };
+  } catch {
+    if (version === connectionVersion) disconnected.value = true;
   }
-  if (typeof WebSocket == "undefined") {
-    console.log("您的浏览器不支持WebSocket");
-  } else {
-    let socketUrl = websoketUrl.value + "?userId=" + user.value.id;
-    if (socket != null) {
-      socket.close();
-      socket = null;
+}
+
+async function refreshRooms(version) {
+  try {
+    const { data } = await getRoomList();
+    if (version === connectionVersion) roomList.value = [roomList.value[0], ...data];
+  } catch {
+    if (version === connectionVersion) proxy.$modal.msgWarning("聊天房间加载失败");
+  }
+}
+
+function receiveMessage(event) {
+  let data;
+  try { data = JSON.parse(event.data); } catch { return; }
+  if (!data || data.id == null) return;
+  const peer = selectUserOnline.value?.receiveId;
+  if (data.code == 1) {
+    if (peer == null || (peer != data.fromUserId && peer != data.toUserId)) {
+      const room = roomList.value.find(item => item.receiveId == data.fromUserId);
+      if (room && !Number(data.isWithdraw)) room.readNum = Number(room.readNum || 0) + 1;
+      return;
     }
-    // 开启一个websocket服务
-    socket = new WebSocket(socketUrl);
-    //打开事件
-    socket.onopen = open();
-    //  浏览器端收消息，获得从服务端发送过来的文本消息
-    socket.onmessage = function (msg) {
-      console.log("收到数据====" + msg.data);
-      let data = JSON.parse(msg.data);
-
-      //群聊
-      if (data.code == 2) {
-        if (selectUserOnline.value) {
-          return;
-        }
-        // 这是撤回的逻辑
-        if (data.index != null) {
-          messageList.value[data.index].content = data.content;
-          messageList.value[data.index].isWithdraw = 1;
-          return;
-        }
-        messageList.value.push(data);
-        return;
-      }
-      //单聊
-      if (data.code == 1) {
-        for (let index = 0; index < roomList.value.length; index++) {
-          const room = roomList.value[index];
-          if (room.receiveId == data.fromUserId) {
-            roomList.value[index].readNum++;
-          }
-        }
-        if (!selectUserOnline.value) {
-          return;
-        }
-        if (
-          selectUserOnline.value.receiveId == data.fromUserId ||
-          selectUserOnline.value.receiveId == data.toUserId
-        ) {
-          //这是撤回的逻辑
-          if (data.index != null) {
-            messageList.value[data.index].content = data.content;
-            messageList.value[data.index].isWithdraw = 1;
-            return;
-          }
-          messageList.value.push(data);
-          return;
-        }
-        return;
-      }
-    };
-    //关闭事件
-    socket.onclose = function () {
-      console.log("websocket已关闭");
-    };
-    //发生了错误事件
-    socket.onerror = function () {
-      console.log("websocket发生了错误");
-    };
+  } else if (data.code != 2 || peer != null) return;
+  const existing = messageList.value.find(item => item.id == data.id);
+  if (Number(data.isWithdraw)) {
+    if (existing) Object.assign(existing, { content: data.content, isWithdraw: 1 });
+  } else if (!existing) {
+    messageList.value.push(data);
   }
-};
-
-// function open() {
-//   console.log("websocket已打开");
-//   //获取房间列表
-//   getRoomList().then((res) => {
-//     roomList.value.push(...res.data);
-//   });
-
-//   //连接成功后获取历史聊天记录
-//   doGetHistoryList();
-// };
-
-const open = () => {
-  console.log("websocket已打开");
-  //获取房间列表
-  getRoomList().then((res) => {
-    roomList.value.push(...res.data);
-  });
-  //连接成功后获取历史聊天记录
-  doGetHistoryList();
-};
-
-function messageScrollTop() {
-  setTimeout(() => {
-    messageContainer.value.scrollTop = messageContainer.value.scrollHeight;
-  }, 500);
 }
+
+watch(() => user.value?.id, id => {
+  historyVersion++;
+  message.value = null;
+  visible.value = false;
+  messageList.value = [];
+  roomList.value = [{ avatar: siteStore.getWebInfo.logo, nickname: "交流群" }];
+  title.value = "交流群";
+  selectUserOnline.value = null;
+  totalPage.value = 0;
+  pageData.value.pageNo = 1;
+  isLoding.value = false;
+  connect(id);
+}, { immediate: true });
+
+onBeforeUnmount(() => {
+  historyVersion++;
+  closeSocket();
+  clearPastedImage();
+  document.removeEventListener("click", handleClose);
+  document.body.removeEventListener("click", closeMenu);
+});
+
 watch(visible, (newValue) => {
   if (newValue) {
     document.body.addEventListener("click", closeMenu);
@@ -751,18 +696,16 @@ watch(visible, (newValue) => {
 });
 
 watch(messageList, () => {
-  console.log(123);
   if (isBackTop.value) {
-    messageContainer.scrollTop = 0;
+    if (messageContainer.value) messageContainer.value.scrollTop = 0;
     isBackTop.value = false;
   } else {
     nextTick(() => {
-      messageContainer.value.scrollTop = messageContainer.value.scrollHeight;
+      if (messageContainer.value) messageContainer.value.scrollTop = messageContainer.value.scrollHeight;
     });
   }
 }, { deep: true });
 
-init();
 </script>
 
 
@@ -1024,6 +967,17 @@ init();
             user-select: auto;
             text-align: left;
 
+            :deep(img) {
+              max-width: 50px;
+              max-height: 50px;
+              vertical-align: middle;
+            }
+            :deep(img.messageImg) {
+              width: 150px;
+              max-width: 100%;
+              max-height: 150px;
+              object-fit: contain;
+            }
             ::v-deep(a) {
               text-decoration: none;
             }

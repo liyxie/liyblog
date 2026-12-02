@@ -1,6 +1,8 @@
 package com.liy.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.stp.StpUtil;
+import com.liy.im.SocketTickets;
 import com.liy.annotation.BusinessLogger;
 import com.liy.common.ResponseResult;
 import com.liy.service.ApiImMessageService;
@@ -18,6 +20,13 @@ import org.springframework.web.bind.annotation.*;
 public class ApiImMessageController {
 
     private final ApiImMessageService imMessageService;
+    private final SocketTickets tickets;
+
+    @SaCheckLogin
+    @PostMapping("/socketTicket")
+    public ResponseResult socketTicket() {
+        return ResponseResult.success(tickets.issue(StpUtil.getLoginIdAsString()));
+    }
 
 
     @SaCheckLogin

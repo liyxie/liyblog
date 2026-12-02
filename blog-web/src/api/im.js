@@ -1,6 +1,10 @@
 import request from '@/utils/request'
 
 // 聊天室接口
+export function getSocketTicket() {
+    return request({ url: '/v1/im/socketTicket', method: 'post' })
+}
+
 export function getImHistory(params) {
     return request({
         url: '/v1/im/',

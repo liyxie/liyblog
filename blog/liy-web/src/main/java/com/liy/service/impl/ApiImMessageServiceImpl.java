@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.liy.common.ResponseResult;
 import com.liy.entity.ImMessage;
 import com.liy.entity.ImRoom;
-import com.liy.enums.YesOrNoEnum;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.liy.exception.BusinessException;
 import com.liy.utils.BeanCopyUtil;
 import com.liy.utils.DateUtil;
@@ -27,15 +27,12 @@ import com.liy.vo.user.UserInfoVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.io.IOException;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 
 /**
@@ -60,7 +57,6 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
 
     private final WebSocketInfoService webSocketInfoService;
 
-    private Pattern pattern = Pattern.compile("(http|https)://[\\w\\d.-]+(/[\\w\\d./?=#&-]*)?");
 
     @Override
     public ResponseResult selectHistoryList() {
@@ -78,7 +74,7 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
     @Override
     public ResponseResult selectUserImHistoryList(String fromUserId, String toUserId) {
         Page<ImMessageVO> page = imMessageMapper.selectPublicUserImHistoryList(new Page<>(PageUtil.getPageNo(), PageUtil.getPageSize()),
-                fromUserId, toUserId);
+                StpUtil.getLoginIdAsString(), toUserId);
         formatCreateTime(page);
         return ResponseResult.success(page);
     }
@@ -96,6 +92,7 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
         for (ImRoom imRoom : imRooms) {
             String toUserId = imRoom.getToUserId();
             UserInfoVO userInfoVO = userMapper.selectInfoByUserId(toUserId);
+            if (userInfoVO == null) continue;
             ImRoomListVO vo = ImRoomListVO.builder().id(imRoom.getId()).receiveId(toUserId).nickname(userInfoVO.getNickname())
                     .avatar(userInfoVO.getAvatar()).createTimeStr(RelativeDateFormat.format(imRoom.getCreateTime())).build();
             int readNum = imMessageMapper.selectListReadByUserId(toUserId, StpUtil.getLoginIdAsString());
@@ -126,9 +123,10 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
         if (imRoom != null) {
             return ResponseResult.success();
         }
+        UserInfoVO userInfoVO = userMapper.selectInfoByUserId(toUserId);
+        if (userInfoVO == null) throw new BusinessException("用户不存在");
         imRoom = ImRoom.builder().type(1).fromUserId(fromUserId).toUserId(toUserId).build();
         imRoomMapper.insert(imRoom);
-        UserInfoVO userInfoVO = userMapper.selectInfoByUserId(toUserId);
         ImRoomListVO vo = ImRoomListVO.builder().id(imRoom.getId()).receiveId(toUserId).nickname(userInfoVO.getNickname())
                 .avatar(userInfoVO.getAvatar()).createTimeStr(RelativeDateFormat.format(imRoom.getCreateTime())).build();
         return ResponseResult.success(vo);
@@ -156,7 +154,8 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult deleteRoom(String roomId) {
-        imRoomMapper.deleteById(roomId);
+        imRoomMapper.delete(new LambdaQueryWrapper<ImRoom>().eq(ImRoom::getId, roomId)
+                .eq(ImRoom::getFromUserId, StpUtil.getLoginIdAsString()));
         return ResponseResult.success();
     }
 
@@ -169,51 +168,39 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult chat(ImMessageVO obj) {
-        Matcher matcher = pattern.matcher(obj.getContent());
-        //字符串找出http地址
-        String content = obj.getContent();
-        String url = null;
-        try {
-            while (matcher.find()) {
-                url = matcher.group();
-                if (url.contains("img.liy.com") ||  url.contains("res.wx.qq.com") || url.contains("npm.elemecdn.com")) {
-                    continue;
-                }
-                Document doc = Jsoup.connect(url).get();
-                String hrefContent = String.format("<a href=\"%s\" target=\"_blank\" >%s</a>", url, doc.title());
-                content = content.replace(url, hrefContent);
-            }
-        } catch (IOException e) {
-            log.error("网址={} 解析失败", url);
+        String sender = StpUtil.getLoginIdAsString();
+        boolean direct = Objects.equals(obj.getCode(), MessageConstant.PRIVATE_CHAT_CODE);
+        if ((!direct && !Objects.equals(obj.getCode(), MessageConstant.GROUP_CHAT_CODE))
+                || StringUtils.isBlank(obj.getContent())) {
+            throw new BusinessException("消息类型或内容无效");
         }
-        //图片不进行敏感词过滤，会把图片地址部分过滤掉
-//        if (obj.getType() != MessageConstant.MESSAGE_TYPE_IMG) {
-//            //过滤敏感词
-//            String filterContent = SensitiveUtils.filter(content);
-//            obj.setContent(filterContent);
-//        }
-
-        obj.setIp(IpUtil.getIp());
-        obj.setIpSource(IpUtil.getIp2region(obj.getIp()));
-        obj.setContent(content);
-        ImMessage imMessage = BeanCopyUtil.copyObject(obj, ImMessage.class);
+        if (direct && (StringUtils.isBlank(obj.getToUserId()) || sender.equals(obj.getToUserId())
+                || userMapper.selectById(obj.getToUserId()) == null)) {
+            throw new BusinessException("收件人无效");
+        }
+        UserInfoVO profile = userMapper.selectInfoByUserId(sender);
+        ImMessage imMessage = ImMessage.builder().fromUserId(sender)
+                .toUserId(direct ? obj.getToUserId() : null).code(obj.getCode())
+                .content(obj.getContent()).type(obj.getType()).isRead(0).ip(IpUtil.getIp()).build();
+        imMessage.setIpSource(IpUtil.getIp2region(imMessage.getIp()));
         //保存消息到数据库
         imMessageMapper.insert(imMessage);
         //如果是私聊，则发送聊天的同时给发送人创建房间
         if (obj.getCode() == MessageConstant.PRIVATE_CHAT_CODE) {
             ImRoom imRoom = imRoomMapper.selectOne(new LambdaQueryWrapper<ImRoom>().eq(ImRoom::getFromUserId, obj.getToUserId())
-                    .eq(ImRoom::getToUserId, obj.getFromUserId()));
+                    .eq(ImRoom::getToUserId, sender));
             if (imRoom == null) {
-                ImRoom room = ImRoom.builder().fromUserId(obj.getToUserId()).toUserId(obj.getFromUserId()).type(obj.getCode()).build();
+                ImRoom room = ImRoom.builder().fromUserId(obj.getToUserId()).toUserId(sender).type(obj.getCode()).build();
                 imRoomMapper.insert(room);
             }
         }
 
         //组装发送消息数据
-        obj.setId(imMessage.getId());
-        obj.setCreateTimeStr(RelativeDateFormat.format(imMessage.getCreateTime()));
-        //发送消息
-        webSocketInfoService.chat(obj);
+        ImMessageVO saved = BeanCopyUtil.copyObject(imMessage, ImMessageVO.class);
+        saved.setFromUserNickname(profile.getNickname());
+        saved.setFromUserAvatar(profile.getAvatar());
+        saved.setCreateTimeStr(RelativeDateFormat.format(imMessage.getCreateTime()));
+        publishAfterCommit(saved);
         return ResponseResult.success();
     }
 
@@ -227,22 +214,18 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult withdraw(ImMessageVO message) {
         ImMessage entity = imMessageMapper.selectById(message.getId());
+        if (entity == null) throw new BusinessException("消息不存在");
         if (DateUtil.getDiffDateToMinutes(entity.getCreateTime(), DateUtil.getNowDate()) >= 2) {
             throw new BusinessException("撤回失败，只能撤回俩分钟以内的消息！");
         }
         if (!entity.getFromUserId().equals(StpUtil.getLoginIdAsString())) {
             throw new BusinessException("只能撤回自己的消息哦！");
         }
-        ImMessage imMessage = BeanCopyUtil.copyObject(message, ImMessage.class);
-        imMessage.setIp(IpUtil.getIp());
-        imMessage.setIpSource(IpUtil.getIp2region(imMessage.getIp()));
-
-        //修改消息
-        imMessageMapper.updateById(imMessage);
-
-        //发送消息
-        webSocketInfoService.chat(message);
-
+        if (entity.getIsWithdraw() != 0) return ResponseResult.success();
+        entity.setContent("消息已撤回");
+        entity.setIsWithdraw(1);
+        imMessageMapper.updateById(entity);
+        publishAfterCommit(BeanCopyUtil.copyObject(entity, ImMessageVO.class));
         return ResponseResult.success();
     }
 
@@ -260,8 +243,7 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
             item.setCreateTimeStr(RelativeDateFormat.format(item.getCreateTime()));
         });
         //修改该类型的所有消息为已读
-        ImMessage message = ImMessage.builder().isRead(1).build();
-        imMessageMapper.update(message, new LambdaQueryWrapper<ImMessage>().eq(ImMessage::getToUserId, StpUtil.getLoginIdAsString())
+        imMessageMapper.update(null, new LambdaUpdateWrapper<ImMessage>().set(ImMessage::getIsRead, 1).eq(ImMessage::getToUserId, StpUtil.getLoginIdAsString())
                 .eq(ImMessage::getNoticeType, type));
         return ResponseResult.success(page);
     }
@@ -302,7 +284,8 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult deleteByNoticeType(String id, Integer type) {
         if (StringUtils.isNotBlank(id)) {
-            imMessageMapper.deleteById(id);
+            imMessageMapper.delete(new LambdaQueryWrapper<ImMessage>().eq(ImMessage::getId, id)
+                    .eq(ImMessage::getToUserId, StpUtil.getLoginIdAsString()));
             return ResponseResult.success();
         }
         imMessageMapper.delete(new LambdaQueryWrapper<ImMessage>().eq(ImMessage::getToUserId, StpUtil.getLoginIdAsString())
@@ -324,12 +307,23 @@ public class ApiImMessageServiceImpl implements ApiImMessageService {
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult markReadMessageNoticeApplet(String id) {
         if (StringUtils.isNotBlank(id)) {
-            imMessageMapper.updateById(ImMessage.builder().id(id).isRead(YesOrNoEnum.YES.getCode()).build());
+            imMessageMapper.update(null, new LambdaUpdateWrapper<ImMessage>()
+                    .set(ImMessage::getIsRead, 1).eq(ImMessage::getId, id)
+                    .eq(ImMessage::getToUserId, StpUtil.getLoginIdAsString()));
             return ResponseResult.success();
         }
-        imMessageMapper.update(ImMessage.builder().isRead(YesOrNoEnum.YES.getCode()).build(),new LambdaQueryWrapper<ImMessage>()
+        imMessageMapper.update(null, new LambdaUpdateWrapper<ImMessage>().set(ImMessage::getIsRead, 1)
                 .eq(ImMessage::getToUserId, StpUtil.getLoginIdAsString()));
         return ResponseResult.success();
+    }
+
+    private void publishAfterCommit(ImMessageVO message) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                webSocketInfoService.chat(message);
+            }
+        });
     }
 
     private void formatCreateTime(Page<ImMessageVO> page) {

@@ -1,12 +1,21 @@
 package com.liy.im;
 
 import io.netty.channel.ChannelInitializer;
+import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolConfig;
+import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.handler.timeout.IdleStateHandler;
+import io.netty.util.concurrent.EventExecutorGroup;
+import lombok.RequiredArgsConstructor;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.stream.ChunkedWriteHandler;
 
+@RequiredArgsConstructor
 public class WebSocketChanneInitializer extends ChannelInitializer<SocketChannel> {
+    private final SocketTickets tickets;
+    private final EventExecutorGroup ticketWorkers;
+
     @Override
     protected void initChannel(SocketChannel socketChannel) throws Exception {
         //请求解码器 HttpServerCodec是netty针对http编解码的处理类,但是这些只能处理像httpget的请求
@@ -21,6 +30,11 @@ public class WebSocketChanneInitializer extends ChannelInitializer<SocketChannel
         //支持异步发送大的码流，一般用于发送文件流
         socketChannel.pipeline().addLast("http-chunked", new ChunkedWriteHandler());
         //处理 websocket 和处理消息的发送
+        socketChannel.pipeline().addLast("idle", new IdleStateHandler(75, 0, 0));
+        socketChannel.pipeline().addLast(ticketWorkers, "ticket", new SocketTicketHandler(tickets));
+        socketChannel.pipeline().addLast("websocket", new WebSocketServerProtocolHandler(
+                WebSocketServerProtocolConfig.newBuilder().websocketPath("/").checkStartsWith(true)
+                        .dropPongFrames(false).build()));
         socketChannel.pipeline().addLast("handler", new WebSocketSimpleChannelInboundHandler());
     }
 }
