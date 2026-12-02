@@ -10,7 +10,7 @@
         <result column="title" jdbcType="VARCHAR" property="title"/>
         <result column="summary" jdbcType="VARCHAR" property="summary"/>
         <result column="content" jdbcType="VARCHAR" property="content"/>
-        <result column="content_md" jdbcType="INTEGER" property="contentMd"/>
+        <result column="content_md" jdbcType="LONGVARCHAR" property="contentMd"/>
         <result column="is_original" jdbcType="INTEGER" property="isOriginal"/>
         <result column="original_url" jdbcType="VARCHAR" property="originalUrl"/>
         <result column="keywords" jdbcType="VARCHAR" property="keywords"/>
@@ -49,7 +49,7 @@
             <if test="categoryId != null and categoryId != ''">
                 AND a.category_id=#{categoryId}
             </if>
-            <if test="isPublish != null and isPublish != ''">
+            <if test="isPublish != null">
                 AND a.is_publish=#{isPublish}
             </if>
             <if test="tagId != null and tagId != ''">
@@ -160,13 +160,14 @@
         </if>
          order by a.is_stick desc,
         <choose>
-            <when test="orderByDescColumn != null and orderByDescColumn != ''">
-                    a.${orderByDescColumn} desc
+            <when test="orderByDescColumn == 'quantity'">
+                a.quantity desc
             </when>
             <otherwise>
                 a.create_time desc
             </otherwise>
         </choose>
+        , a.id desc
     </select>
 
     <select id="selectListArchive" resultType="com.liy.vo.article.ApiArchiveVO">
@@ -199,7 +200,7 @@
         from b_article a
                  left join b_category c on a.category_id = c.id
                  left join b_user u on a.user_id = u.id
-        where a.id = #{id}
+        where a.id = #{id} and a.is_publish = 1
     </select>
     <select id="selectListByBanner" resultType="com.liy.vo.article.SystemArticleListVO">
         select id, title, avatar
@@ -210,7 +211,7 @@
 
     <select id="selectRecommendArticle" resultType="com.liy.vo.article.ApiArticleListVO">
         select id, title, avatar,create_time
-         from b_article where is_recommend = 1
+         from b_article where is_recommend = 1 and is_publish = 1
         order by create_time desc limit 5
     </select>
 
@@ -219,10 +220,15 @@
         from b_article where is_publish = 1
         order by quantity desc limit 5
     </select>
+    <sql id="listArticleFields">
+        a.id, a.user_id, a.title, a.avatar, a.summary, a.quantity, a.is_stick, a.is_original, a.is_publish,
+        CASE WHEN a.read_type = 0 THEN a.content END AS content
+    </sql>
+
     <select id="selectMyArticle" resultType="com.liy.vo.article.ApiArticleListVO">
         SELECT
-        a.*,
-        u.nickname AS username,
+        <include refid="listArticleFields"/>, a.create_time,
+        u.nickname AS nickname,
         b.NAME AS categoryName,
         b.id AS categoryId
         FROM
@@ -230,7 +236,7 @@
         left JOIN b_category b ON a.category_id = b.id
         left JOIN b_user u ON a.user_id = u.id
         where a.user_id =#{userId}
-        <if test="type != null and type != ''">
+        <if test="type != null">
             and a.is_publish = #{type}
         </if>
         order by a.create_time desc
@@ -240,6 +246,6 @@
             *
         FROM
             b_article
-        where id = #{id}
+        where id = #{id} and user_id = #{userId}
     </select>
 </mapper>

@@ -1,7 +1,6 @@
 package com.liy.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.liy.common.RedisConstants;
@@ -102,15 +101,10 @@ public class ApiArticleServiceImpl implements ApiArticleService {
         //获取标签
         List<Tags> list = tagsMapper.selectTagByArticleId(apiArticleInfoVO.getId());
         apiArticleInfoVO.setTagList(list);
-        //获取评论数量
-        List<Comment> comments = commentMapper.selectList(
-                new LambdaQueryWrapper<Comment>().eq(Comment::getArticleId, id));
-        apiArticleInfoVO.setCommentCount(comments.size());
-        //获取点赞数量
-        Map<String, Object> map = redisService.getCacheMap(ARTICLE_LIKE_COUNT);
-        if (map!= null && map.size() > 0){
-            apiArticleInfoVO.setLikeCount(map.get(id.toString()));
-        }
+        Long commentCount = commentMapper.selectCount(new LambdaQueryWrapper<Comment>().eq(Comment::getArticleId, id));
+        apiArticleInfoVO.setCommentCount(Math.toIntExact(commentCount));
+        Object likeCount = redisService.hGet(ARTICLE_LIKE_COUNT, id.toString());
+        apiArticleInfoVO.setLikeCount(likeCount == null ? 0 : likeCount);
         // 获取浏览量
         Object value = redisService.hGet(ARTICLE_READING, id.toString());
         if (value instanceof List) {
@@ -118,6 +112,7 @@ public class ApiArticleServiceImpl implements ApiArticleService {
             int listSize = ((List<?>) value).size();
             apiArticleInfoVO.setQuantity(apiArticleInfoVO.getQuantity() + listSize);
         }
+        Integer readType = apiArticleInfoVO.getReadType();
         //获取当前登录用户是否点赞该文章
         Object userId = StpUtil.getLoginIdDefaultNull();
         if (userId != null){
@@ -125,13 +120,14 @@ public class ApiArticleServiceImpl implements ApiArticleService {
             if (redisService.sIsMember(articleLikeKey, id)) {
                 apiArticleInfoVO.setIsLike(true);
                 //校验文章用户是否已经点赞过
-                if(apiArticleInfoVO.getReadType() == ReadTypeEnum.LIKE.index){
+                if(Objects.equals(readType, ReadTypeEnum.LIKE.index)){
                     apiArticleInfoVO.setActiveReadType(true);
                 }
             }
             //校验文章用户是否已经评论过
-            if(apiArticleInfoVO.getReadType() == ReadTypeEnum.COMMENT.index){
-                Long count = commentMapper.selectCount(new LambdaQueryWrapper<Comment>().eq(Comment::getUserId, userId));
+            if(Objects.equals(readType, ReadTypeEnum.COMMENT.index)){
+                Long count = commentMapper.selectCount(new LambdaQueryWrapper<Comment>()
+                        .eq(Comment::getUserId, userId).eq(Comment::getArticleId, id));
                 if(count != null && count > 0) {
                     apiArticleInfoVO.setActiveReadType(true);
                 }
@@ -148,16 +144,18 @@ public class ApiArticleServiceImpl implements ApiArticleService {
         }
 
         //校验文章是否已经进行过扫码验证
-        if(apiArticleInfoVO.getReadType() == ReadTypeEnum.CODE.index){
+        if(Objects.equals(readType, ReadTypeEnum.CODE.index)){
             List<Object> cacheList = redisService.getCacheList(RedisConstants.CHECK_CODE_IP);
             String ip = IpUtil.getIp();
-            if (cacheList.contains(ip)) {
+            if (cacheList != null && cacheList.contains(ip)) {
                 apiArticleInfoVO.setActiveReadType(true);
             }
         }
 
-        //增加文章阅读量
-//        redisService.incrArticle(id.longValue(),ARTICLE_READING,IpUtil.getIp());
+        if (!Objects.equals(readType, 0) && !apiArticleInfoVO.getActiveReadType()) {
+            apiArticleInfoVO.setContent(null);
+            apiArticleInfoVO.setContentMd(null);
+        }
         return ResponseResult.success(apiArticleInfoVO);
     }
 
@@ -235,11 +233,11 @@ public class ApiArticleServiceImpl implements ApiArticleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult insertArticle(ArticlePostDTO dto) {
-        Article article = BeanCopyUtil.copyObject(dto, Article.class);
-        article.setUserId(StpUtil.getLoginIdAsString());
+        Article article = submission(dto);
+        article.setId(null);
         int insert = articleMapper.insert(article);
         //添加标签
-        if (insert > 0){
+        if (insert > 0 && dto.getTagList() != null && !dto.getTagList().isEmpty()){
             tagsMapper.saveArticleTags(article.getId(),dto.getTagList());
         }
         return ResponseResult.success();
@@ -248,17 +246,29 @@ public class ApiArticleServiceImpl implements ApiArticleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult updateMyArticle(ArticlePostDTO dto) {
-        Article article = BeanCopyUtil.copyObject(dto, Article.class);
-        if (!article.getUserId().equals(StpUtil.getLoginIdAsString())) {
-            throw new BusinessException("只能修改自己的文章！");
+        Article article = submission(dto);
+        int updated = articleMapper.update(article, new LambdaQueryWrapper<Article>()
+                .eq(Article::getId, article.getId()).eq(Article::getUserId, article.getUserId()));
+        if (updated == 0) {
+            throw new BusinessException("文章不存在或不属于当前用户");
         }
-        articleMapper.updateById(article);
 
         //先删出所有标签
         tagsMapper.deleteByArticleIds(Collections.singletonList(article.getId()));
         //然后新增标签
-        tagsMapper.saveArticleTags(article.getId(),dto.getTagList());
+        if (dto.getTagList() != null && !dto.getTagList().isEmpty()) {
+            tagsMapper.saveArticleTags(article.getId(), dto.getTagList());
+        }
         return ResponseResult.success();
+    }
+
+    private Article submission(ArticlePostDTO dto) {
+        if (!Objects.equals(dto.getIsPublish(), 2) && !Objects.equals(dto.getIsPublish(), 3)) {
+            throw new BusinessException("请选择保存草稿或提交审核");
+        }
+        Article article = BeanCopyUtil.copyObject(dto, Article.class);
+        article.setUserId(StpUtil.getLoginIdAsString());
+        return article;
     }
 
     @Override
@@ -288,7 +298,11 @@ public class ApiArticleServiceImpl implements ApiArticleService {
 
     @Override
     public ResponseResult selectArticleByUserId(String userId, Integer type) {
-        userId = StringUtils.isNotBlank(userId) ? userId : StpUtil.getLoginIdAsString();
+        String viewerId = StpUtil.getLoginIdAsString();
+        userId = StringUtils.isNotBlank(userId) ? userId : viewerId;
+        if (!viewerId.equals(userId)) {
+            type = 1;
+        }
         Page<ApiArticleListVO> list = articleMapper.selectMyArticle(new Page<>(PageUtil.getPageNo(), PageUtil.getPageSize()),userId,type);
         list.getRecords().forEach(item ->{
             List<Tags> tags = tagsMapper.selectTagByArticleId(item.getId());
@@ -308,11 +322,11 @@ public class ApiArticleServiceImpl implements ApiArticleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult deleteMyArticle(Long id) {
-        Article article = articleMapper.selectById(id);
-        if (!article.getUserId().equals(StpUtil.getLoginIdAsString())) {
-            throw new BusinessException("只能删除自己的文章！");
+        int deleted = articleMapper.delete(new LambdaQueryWrapper<Article>()
+                .eq(Article::getId, id).eq(Article::getUserId, StpUtil.getLoginIdAsString()));
+        if (deleted == 0) {
+            throw new BusinessException("文章不存在或不属于当前用户");
         }
-        articleMapper.deleteById(id);
         tagsMapper.deleteByArticleIds(Collections.singletonList(id));
         return ResponseResult.success();
     }
@@ -324,9 +338,9 @@ public class ApiArticleServiceImpl implements ApiArticleService {
      */
     @Override
     public ResponseResult selectMyArticleInfo(Long id) {
-        ArticlePostDTO articlePostDTO =  articleMapper.selectMyArticleInfo(id);
-        if (!articlePostDTO.getUserId().equals(StpUtil.getLoginIdAsString())) {
-            throw new BusinessException("只能查看自己的文章！");
+        ArticlePostDTO articlePostDTO = articleMapper.selectMyArticleInfo(id, StpUtil.getLoginIdAsString());
+        if (articlePostDTO == null) {
+            throw new BusinessException("文章不存在或不属于当前用户");
         }
         List<Tags> tags = tagsMapper.selectTagByArticleId(id);
         List<Long> tagList = tags.stream().map(Tags::getId).collect(Collectors.toList());
@@ -342,20 +356,12 @@ public class ApiArticleServiceImpl implements ApiArticleService {
     public ResponseResult checkCode(String code) {
         //校验验证码
         String key = RedisConstants.WECHAT_CODE + code;
-        Object redisCode = redisService.getCacheObject(key);
-        if (ObjectUtil.isNull(redisCode)) {
+        if (StringUtils.isBlank(code) || !redisService.deleteObject(key)) {
             throw new BusinessException(ERROR_EXCEPTION_MOBILE_CODE.getDesc());
         }
 
         //将ip存在redis 有效期一天，当天无需再进行验证码校验
-        List<Object> cacheList = redisService.getCacheList(CHECK_CODE_IP);
-        if (cacheList.isEmpty()) {
-            cacheList = new ArrayList<>();
-        }
-        cacheList.add(IpUtil.getIp());
-        redisService.setCacheList(CHECK_CODE_IP,cacheList);
-        //通过删除验证码
-        redisService.deleteObject(key);
+        redisService.setCacheList(CHECK_CODE_IP, Collections.singletonList(IpUtil.getIp()));
         return ResponseResult.success("验证成功");
     }
 

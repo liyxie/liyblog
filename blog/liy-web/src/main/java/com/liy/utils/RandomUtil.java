@@ -1,6 +1,6 @@
 package com.liy.utils;
 
-import java.util.Random;
+import java.security.SecureRandom;
 
 /**
  * 随机数工具
@@ -9,7 +9,7 @@ import java.util.Random;
  */
 public class RandomUtil {
 
-    private static final  Random RANDOM = new Random();
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private static final String LETTER = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 

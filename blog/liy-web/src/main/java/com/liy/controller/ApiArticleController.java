@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -39,7 +40,8 @@ public class ApiArticleController {
     @ArticleMoniter
     @GetMapping(value = "/info/{id}")
     @Schema(description = "文章详情")
-    public ResponseResult selectArticleInfo(@PathVariable Integer id) {
+    public ResponseResult selectArticleInfo(@PathVariable Integer id, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "private, no-store");
         return articleService.selectArticleInfo(id);
     }
 
@@ -65,6 +67,7 @@ public class ApiArticleController {
         return articleService.articleLike(articleId);
     }
 
+    @AccessLimit
     @BusinessLogger(value = "文章详情-校验公众号验证码",type = "查询",desc = "校验公众号验证码")
     @GetMapping(value = "/checkCode")
     @Schema(description = "校验公众号验证码")

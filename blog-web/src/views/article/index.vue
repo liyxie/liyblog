@@ -69,7 +69,7 @@
     <!-- 中间文章信息 -->
 
     <el-card class="article" id="articleBox">
-      <el-tag @click="handleClike(article.category.id, '/category')" effect="dark" class="category hand-style">
+      <el-tag v-if="article.category?.id" @click="handleClike(article.category.id, '/category')" effect="dark" class="category hand-style">
         {{ article.category.name }}
       </el-tag>
       <h1 class="article-title">
@@ -123,26 +123,23 @@
       </div>
       <!-- 文章内容 -->
       <div style="height: 100%" class="box-article">
-        <article class="content" :style="style" ref="articleRef" v-highlight v-html="article.content"></article>
-        <div v-if="article.readType != 0 && !serceShow" class="warpper">
-          <div class="item-title">
-            <i class="el-icon-lock"></i> 该文章部分内容已隐藏
-          </div>
-          <div class="item-box">
-            <span>
-              {{ readTypeList[article.readType] }}
-            </span>
-            <div class="neirong">
-              以下内容已隐藏，请{{ readDescList[article.readType] }}后查看
+        <article v-if="!locked" class="content" ref="articleRef" v-safe-html="article.content" @click="previewImage"></article>
+        <template v-else>
+          <p v-if="article.summary">{{ article.summary }}</p>
+          <div class="reading-access">
+            <div class="item-title">{{ readTypeList[article.readType] || "受限文章" }}</div>
+            <div class="item-box">
+              <template v-if="article.readType === 1">
+                <el-button v-if="commentsOpen" type="primary" @click="handleNodeClick('comment')">评论后阅读全文</el-button>
+                <span v-else>本站暂未开放评论。</span>
+              </template>
+              <el-button v-else-if="article.readType === 2" type="primary" :loading="updatingAccess" @click="doLike(article.id)">点赞后阅读全文</el-button>
+              <el-button v-else-if="article.readType === 3" type="primary" @click="dialogVisible = true">扫码验证</el-button>
             </div>
-            <!-- <el-button v-if="article.readType == 1" @click="checkLikeAndCoomment('请到文章内容下方完成评论')" class="btn"
-              type="primary" size="small">立即评论</el-button>
-            <el-button v-if="article.readType == 2" @click="checkLikeAndCoomment('请到文章内容左侧完成点赞')" class="btn"
-              type="primary" size="small">立即点赞</el-button>
-            <el-button v-if="article.readType == 3" @click="dialogVisible = true" class="btn" type="primary"
-              size="small">立即验证</el-button> -->
           </div>
-        </div>
+        </template>
+        <el-button v-if="article.readType === 2 && !locked" :loading="updatingAccess" @click="doLike(article.id)">取消点赞</el-button>
+        <el-button v-if="loadFailed" @click="loadArticle">重新加载文章</el-button>
       </div>
 
       <!-- <div class="read-duration">
@@ -239,14 +236,10 @@
       </div> -->
 
       <!-- 评论 -->
-      <!-- <div class="comment-mian" id="comment" v-if="siteStore.getWebInfo.openComment">
-        <div class="title">
-          <svg-icon name="message"></svg-icon>
-          评论
-          <span style="color: var(--text-color); font-size: 0.8rem">发表评论,来抢沙发</span>
-        </div>
-        <Comment :articleUserId="article.userId" />
-      </div> -->
+      <div v-if="article.readType === 1 && commentsOpen" id="comment" class="comment-mian">
+        <div class="title">评论</div>
+        <Comment :articleUserId="article.userId" @posted="refreshAfterComment" />
+      </div>
     </el-card>
     <!-- 右边侧边栏 -->
     <div class="sidebar" v-if="rightShow">
@@ -284,18 +277,18 @@
     <el-dialog :lock-scroll="false" title="关注公众号验证" center v-model="dialogVisible">
       <div style="text-align: center">
         <div>
-          扫码关注公众号<span style="color: red">【编程 】</span>
+          关注本站公众号
         </div>
         <div>回复<span style="color: red">【 验证码 】</span>获取验证码</div>
       </div>
-      <el-image class="wxImg" :src="defaultSetting.wxOpenImg">
+      <el-image v-if="defaultSetting.wxOpenImg" class="wxImg" :src="defaultSetting.wxOpenImg">
         <template #error> 加载中<span class="dot">...</span> </template>
       </el-image>
 
-      <el-input wi v-model="code" placeholder="请输入验证码"></el-input>
+      <el-input v-model="code" @keyup.enter="handleCheckCode" placeholder="请输入验证码"></el-input>
       <template #footer>
         <el-button @click="dialogVisible = false">取 消</el-button>
-        <el-button type="primary" @click="handleCheckCode">确 定</el-button>
+        <el-button type="primary" :loading="updatingAccess" @click="handleCheckCode">确 定</el-button>
       </template>
     </el-dialog>
 
@@ -331,16 +324,18 @@ const article = ref({
 });
 const rightShow = ref(true);
 const code = ref(null);
-const style = ref("");
+const locked = computed(() => !!article.value.id && article.value.readType !== 0 && !article.value.activeReadType);
+const commentsOpen = computed(() => Number(siteStore.getWebInfo.openComment) === 1);
+const updatingAccess = ref(false);
+const loadFailed = ref(false);
+let loadVersion = 0;
 const titles = ref([]);
 const images = ref({});
 const readTypeList = ref(["", "评论阅读", "点赞阅读", "扫码阅读"]);
-const readDescList = ref(["", "评论", "点赞", "扫码回复验证码"]);
 const dialogVisible = ref(false);
 const active = ref(0);
 const locationUrl = ref(window.location.href);
 const articleId = ref(route.params.articleId);
-const serceShow = ref(0);
 const left = ref("0px");
 const codes = ref([]);
 const timer = ref(null);
@@ -353,8 +348,8 @@ const fullscreenLoading = ref(true);
 const defaultSetting = ref(proxy.$setting);
 
 onMounted(() => {
-  const element = document.getElementById("articleBox");
-  left.value = element.offsetLeft - 80 + "px";
+  resizeSidebar();
+  window.addEventListener("resize", resizeSidebar);
 
   // 监听滚动事件
   window.addEventListener("scroll", onScroll, false);
@@ -372,85 +367,67 @@ onMounted(() => {
   }, 1000);
 });
 onBeforeUnmount(() => {
+  loadVersion++;
+  window.removeEventListener("resize", resizeSidebar);
   clearInterval(timer.value);
   window.removeEventListener("scroll", onScroll);
 });
 
-//   computed: {
-//     isCommentFlag() {
-//       return $store.state.isCommentFlag;
-//     },
-//   },
-//   watch: {
-//     isCommentFlag: function (newVal, oldVal) {
-//       //插入需要在仓库数据变化时做的逻辑处理
-//       if (newVal) {
-//         checkAfter();
-//       }
-//     },
-//   },
+function resizeSidebar() {
+  const element = document.getElementById("articleBox");
+  if (element) left.value = element.offsetLeft - 80 + "px";
+}
 
-window.addEventListener(
-  "resize",
-  () => {
-    const element = document.getElementById("articleBox");
-    if (element) {
-      left.value = element.offsetLeft - 80 + "px";
-    }
-  },
-  true
-);
-articleInfo(articleId.value)
-  .then((res) => {
-    article.value = res.data;
-    serceShow.value = article.value.activeReadType;
-    if (article.value.readType != 0 && !serceShow.value) {
-      style.value = "max-height: 1200px;overflow: hidden;";
-    }
+function previewImage(event) {
+  if (event.target instanceof HTMLImageElement) {
+    images.value = { urls: event.target.currentSrc, time: Date.now() };
+  }
+}
 
-    //处理目录和图片预览
-    nextTick(() => {
-      //添加图片预览功能
-      const imgList = articleRef.value.getElementsByTagName("img");
-      for (var i = 0; i < imgList.length; i++) {
-        imgList[i].addEventListener("click", function (e) {
-          images.value = {
-            urls: e.target.currentSrc,
-            time: new Date().getTime(),
-          };
-        });
-      }
-      // 添加文章生成目录功能
-      let nodes = articleRef.value.querySelectorAll("h1,h2,h3,h4,h5,h6");
-      for (let i = 0; i < nodes.length; i++) {
-        let node = nodes[i];
-        let reg = /^H[1-6]{1}$/;
-        if (reg.exec(node.tagName)) {
-          node.id = "h" + parseInt(node.tagName.substring(1)) + i;
-        }
-        let toc = {
-          id: node.id,
-          title: node.innerText,
-        };
-        titles.value.push(toc);
-      }
-      //修改代码样式和添加复制按钮
-      getCodes();
-    });
+async function loadArticle() {
+  const version = ++loadVersion;
+  loadFailed.value = false;
+  try {
+    const { data } = await articleInfo(articleId.value);
+    if (version !== loadVersion) return;
+    article.value = data;
+    document.title = data.title;
+    document.querySelector('meta[name="keywords"]')?.setAttribute("content", data.keywords ?? "");
+    document.querySelector('meta[name="description"]')?.setAttribute("content", data.summary ?? "");
+  } catch {
+    if (version === loadVersion) loadFailed.value = true;
+  } finally {
+    if (version === loadVersion) fullscreenLoading.value = false;
+  }
+}
 
-    //修改标题和关键词
-    document.title = article.value.title;
-    if (article.value.keywords != null) {
-      document
-        .querySelector('meta[name="keywords"]')
-        .setAttribute("content", article.value.keywords);
+watch(() => [article.value.content, locked.value], async () => {
+  await nextTick();
+  const nodes = articleRef.value?.querySelectorAll("h1,h2,h3,h4,h5,h6") ?? [];
+  titles.value = Array.from(nodes, (node, index) => {
+    node.id = "h" + node.tagName.slice(1) + index;
+    return { id: node.id, title: node.innerText };
+  });
+  active.value = 0;
+  if (articleRef.value) getCodes();
+});
 
-      document
-        .querySelector('meta[name="description"]')
-        .setAttribute("content", article.value.summary);
-    }
-  })
-  .finally(() => (fullscreenLoading.value = false));
+function hideProtectedBody() {
+  article.value = { ...article.value, content: null, contentMd: null, activeReadType: false };
+}
+
+// A session change invalidates a previous reader's entitlement.
+watch(() => userStore.getUserInfo?.id, () => {
+  if (article.value.readType === 0) return;
+  hideProtectedBody();
+  loadArticle();
+});
+
+function refreshAfterComment() {
+  if (locked.value && article.value.readType === 1) loadArticle();
+}
+
+loadArticle();
 
 //鼠标移入 目录取消滤镜
 function handleDireMousEnter() {
@@ -469,32 +446,19 @@ function handleDireMousLeave() {
 
 //描点跳转
 function handleNodeClick(data, event) {
-  document.getElementById(data).scrollIntoView({ behavior: "smooth" });
+  document.getElementById(data)?.scrollIntoView({ behavior: "smooth" });
 }
 
 //获取所有代码
 function getCodes() {
-  codes.value = document.querySelectorAll("pre");
-  if (codes.value.length > 0) {
-    for (let i = 0; i < codes.value.length; i++) {
-      if (codes.value[i].offsetHeight != 0) {
-        return codeStyleInit();
-      } else {
-        for (let j = 0; j < codes.value.length; j++) {
-          if (codes.value[j].offsetHeight != 0) {
-            return codeStyleInit();
-          }
-        }
-        return;
-      }
-    }
-    return;
-  }
+  codes.value = articleRef.value.querySelectorAll("pre");
+  codeStyleInit();
 }
 
 //代码样式初始化
 function codeStyleInit() {
   codes.value.forEach((item, index) => {
+    if (item.querySelector(":scope > .mac-icon")) return;
     let icon =
       `<div class="mac-icon">` +
       `<span class="mac-icon-red"></span>` +
@@ -503,7 +467,7 @@ function codeStyleInit() {
       `<i class="iconfont icon-fuzhi copy-button hand-style"></i>` +
       `</div>`;
     item.insertAdjacentHTML("afterbegin", icon);
-    let value = item.lastElementChild.innerText;
+    let value = item.lastElementChild?.innerText ?? item.innerText;
     // 获取复制元素
     let copyButton =
       item.firstElementChild.getElementsByClassName("copy-button")[0];
@@ -555,27 +519,22 @@ function hiddenShareItmes() {
   document.getElementById("social-share").style.backgroundColor = "unset";
 }
 
-function checkLikeAndCoomment(desc) {
-  proxy.$modal.msg(desc);
-}
-function handleCheckCode() {
-  if (!code.value) {
+async function handleCheckCode() {
+  if (updatingAccess.value) return;
+  if (!code.value?.trim()) {
     proxy.$modal.msgError("验证码不能为空！");
     return;
   }
-  checkCode(code.value)
-    .then((res) => {
-      proxy.$modal.msgSuccess("验证成功");
-      checkAfter();
-    })
-    .catch((err) => { });
+  updatingAccess.value = true;
+  try {
+    await checkCode(code.value.trim());
+    dialogVisible.value = false;
+    code.value = "";
+    await loadArticle();
+  } finally {
+    updatingAccess.value = false;
+  }
 }
-function checkAfter() {
-  dialogVisible.value = false;
-  style.value = "";
-  serceShow.value = true;
-}
-
 //校验是否登录
 function handleValidateLogin() {
   if (!userStore.getUserInfo) {
@@ -589,7 +548,9 @@ function onScroll() {
     document.documentElement.scrollTop || document.body.scrollTop;
   for (let i = 0; i < titles.value.length; i++) {
     //获取小标题距离屏幕顶端的距离
-    var offsetTop = document.getElementById(titles.value[i].id).offsetTop;
+    const heading = document.getElementById(titles.value[i].id);
+    if (!heading) continue;
+    const offsetTop = heading.offsetTop;
     //根据条件做出判断，我这里是当小标题和屏幕顶端的距离小于300且没有被标明在读时，就将其背景颜色改变。
     if (offsetTop - scrollTop < 80 && offsetTop - scrollTop > 0) {
       active.value = i;
@@ -642,25 +603,20 @@ function formatDate(value, args) {
   return `${year}-${month}-${date}`;
 }
 //点赞
-function doLike(articleId) {
-  handleValidateLogin();
-  articleLike(articleId)
-    .then((res) => {
-      if (article.value.isLike) {
-        article.value.likeCount--;
-        article.value.isLike = false;
-
-        proxy.$modal.msg("取消点赞");
-      } else {
-        article.value.likeCount++;
-        article.value.isLike = true;
-        if (article.value.readType == 2) {
-          checkAfter();
-        }
-        proxy.$modal.msgSuccess("点赞成功");
-      }
-    })
-    .catch((err) => { });
+async function doLike(id) {
+  if (!userStore.getUserInfo) {
+    userStore.setLoginFlag(true);
+    return;
+  }
+  if (updatingAccess.value) return;
+  updatingAccess.value = true;
+  try {
+    await articleLike(id);
+    if (article.value.isLike) hideProtectedBody();
+    await loadArticle();
+  } finally {
+    updatingAccess.value = false;
+  }
 }
 </script>
 <style lang="scss" scoped>
@@ -1058,61 +1014,17 @@ function doLike(articleId) {
       }
     }
 
-    .box-article {
-      .warpper {
-        background: var(--article-srect-background);
-        position: relative;
-        height: 210px;
-        padding: 5px;
-
-        &::before {
-          content: "";
-          position: absolute;
-          top: -80px;
-          left: 0;
-          width: 100%;
-          height: 80px;
-          z-index: 2;
-          background: linear-gradient(180deg, rgba(55, 55, 55, 0), #ccc);
-        }
-
-        .item-title {
-          color: #fff;
-        }
-
-        .item-box {
-          border-radius: 10px;
-          background-color: var(--background-color);
-          height: 150px;
-          margin-left: 10px;
-          margin-right: 10px;
-          margin-top: 10px;
-          margin-bottom: 10px;
-          overflow: hidden;
-
-          span {
-            background: linear-gradient(135deg, #ff74cd 10%, #ec7d0b);
-            border-top-left-radius: 10px;
-            border-bottom-right-radius: 10px;
-            padding: 5px;
-            font-size: 0.9rem;
-            color: #fff;
-          }
-
-          .neirong {
-            text-align: center;
-            margin-top: 15px;
-            color: var(--text-color);
-            font-size: 0.9rem;
-          }
-
-          .btn {
-            margin: 0 auto;
-            display: block;
-            margin-top: 20px;
-          }
-        }
-      }
+    .reading-access {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px;
+      margin-top: 12px;
+      border-left: 3px solid #50bfff;
+      background: var(--tips-backgroud-color);
+      color: var(--text-color);
     }
 
     ::v-deep(.content) {

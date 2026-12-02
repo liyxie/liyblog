@@ -68,7 +68,7 @@ const userId = ref(null);
 // const commentContent = ref(null);
 // const replyUserId = ref(null);
 // const showBox = ref(false);
-const user = ref(userStore.getUserInfo);
+const user = computed(() => userStore.getUserInfo);
 const lastEditRange = ref(null);
 const textareaRef = ref();
 const emit = defineEmits(["reloadReply"]);

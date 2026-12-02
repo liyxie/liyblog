@@ -114,7 +114,7 @@ public interface ArticleMapper extends BaseMapper<Article> {
      * @param id
      * @return
      */
-    ArticlePostDTO selectMyArticleInfo(Long id);
+    ArticlePostDTO selectMyArticleInfo(@Param("id") Long id, @Param("userId") String userId);
 
     /**
      * redis更新阅读量

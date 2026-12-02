@@ -11,13 +11,25 @@ import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.api.WxConsts;
 import me.chanjar.weixin.mp.api.WxMpService;
 import me.chanjar.weixin.mp.bean.message.WxMpXmlMessage;
-import me.chanjar.weixin.mp.bean.message.WxMpXmlOutTextMessage;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.text.MessageFormat;
+import jakarta.servlet.http.HttpServletResponse;
+import org.apache.commons.lang3.StringUtils;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.xml.sax.SAXException;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.stream.XMLOutputFactory;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamWriter;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringWriter;
+import java.time.Instant;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -45,52 +57,91 @@ public class ApiWeChatController {
                                  @RequestParam(name = "timestamp") String timestamp,
                                  @RequestParam(name = "nonce") String nonce,
                                  @RequestParam(name = "echostr") String echostr) {
-        if (wxMpService.checkSignature(timestamp, nonce, signature)) {
+        if (validSignature(timestamp, nonce, signature)) {
             return echostr;
         }
         return "Invalid signature";
     }
 
-    @PostMapping(produces = "application/xml; charset=UTF-8")
-    @Operation(description = "处理微信消息", summary = "处理微信消息")
-    public String handleMsg(HttpServletRequest request) {
-
-        try {
-            WxMpXmlMessage message = WxMpXmlMessage.fromXml(request.getInputStream());
-            String content = message.getContent();
-            log.info("公众号请求类型:{};内容为:{}", message.getMsgType(), content);
-            if (WxConsts.XmlMsgType.TEXT.equals(message.getMsgType())){
-                if ("验证码".equals(content)) {
-                    String code = RandomUtil.generationNumberChar(6);
-                    String msg = MessageFormat.format("您的本次验证码:{0},该验证码30分钟内有效。", code);
-                    redisService.setCacheObject(RedisConstants.WECHAT_CODE+code,code,30, TimeUnit.MINUTES);
-                    return returnMsg(msg, message);
-                }
-                //登录逻辑
-                Matcher matcher = pattern.matcher(content);
-                if (!matcher.matches()) {
-                    return returnMsg("验证不正确或已过期", message);
-                }else {
-                    String msg = userService.wechatLogin(message);
-                    return returnMsg(msg, message);
-                }
-   
-            }
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return "";
+    private boolean validSignature(String timestamp, String nonce, String signature) {
+        return StringUtils.isNoneBlank(timestamp, nonce, signature, wxMpService.getWxMpConfigStorage().getToken())
+                && wxMpService.checkSignature(timestamp, nonce, signature);
     }
 
-    /**
-     * 返回消息
-     * @param msg 消息内容
-     * @param message
-     * @return
-     */
-    private static String returnMsg(String msg, WxMpXmlMessage message) {
-        WxMpXmlOutTextMessage outMessage = WxMpXmlOutTextMessage.TEXT().content(msg).fromUser(message.getToUser()).toUser(message.getFromUser()).build();
-        return outMessage.toXml();
+    @PostMapping(produces = "application/xml; charset=UTF-8")
+    @Operation(description = "处理微信消息", summary = "处理微信消息")
+    public String handleMsg(HttpServletRequest request, HttpServletResponse response) {
+        if (!validSignature(request.getParameter("timestamp"), request.getParameter("nonce"), request.getParameter("signature"))) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            return "";
+        }
+
+        try {
+            WxMpXmlMessage message = readMessage(request.getInputStream());
+            if (!WxConsts.XmlMsgType.TEXT.equals(message.getMsgType())) {
+                return "";
+            }
+            String content = message.getContent();
+            String reply;
+            if ("验证码".equals(content)) {
+                String code = RandomUtil.generationNumberChar(6);
+                redisService.setCacheObject(RedisConstants.WECHAT_CODE + code, code, 30, TimeUnit.MINUTES);
+                reply = "您的本次验证码:" + code + ",该验证码30分钟内有效。";
+            } else if (pattern.matcher(content).matches()) {
+                reply = userService.wechatLogin(message);
+            } else {
+                reply = "验证不正确或已过期";
+            }
+            return textReply(reply, message);
+        } catch (SAXException | IOException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            return "";
+        } catch (ParserConfigurationException | XMLStreamException e) {
+            throw new IllegalStateException("无法处理公众号消息 XML", e);
+        }
+    }
+
+    private static WxMpXmlMessage readMessage(InputStream input)
+            throws ParserConfigurationException, IOException, SAXException {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newDefaultInstance();
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        Element root = factory.newDocumentBuilder().parse(input).getDocumentElement();
+        if (!"xml".equals(root.getTagName())) {
+            throw new SAXException("无效的消息根节点");
+        }
+        WxMpXmlMessage message = new WxMpXmlMessage();
+        message.setContent("");
+        for (Node node = root.getFirstChild(); node != null; node = node.getNextSibling()) {
+            switch (node.getNodeName()) {
+                case "MsgType" -> message.setMsgType(node.getTextContent());
+                case "Content" -> message.setContent(node.getTextContent());
+                case "FromUserName" -> message.setFromUser(node.getTextContent());
+                case "ToUserName" -> message.setToUser(node.getTextContent());
+            }
+        }
+        if (StringUtils.isAnyBlank(message.getMsgType(), message.getFromUser(), message.getToUser())) {
+            throw new SAXException("消息缺少必要字段");
+        }
+        return message;
+    }
+
+    private static String textReply(String content, WxMpXmlMessage message) throws XMLStreamException {
+        StringWriter result = new StringWriter();
+        XMLStreamWriter writer = XMLOutputFactory.newDefaultFactory().createXMLStreamWriter(result);
+        writer.writeStartElement("xml");
+        writeElement(writer, "ToUserName", message.getFromUser());
+        writeElement(writer, "FromUserName", message.getToUser());
+        writeElement(writer, "CreateTime", String.valueOf(Instant.now().getEpochSecond()));
+        writeElement(writer, "MsgType", WxConsts.XmlMsgType.TEXT);
+        writeElement(writer, "Content", content);
+        writer.writeEndElement();
+        writer.close();
+        return result.toString();
+    }
+
+    private static void writeElement(XMLStreamWriter writer, String name, String value) throws XMLStreamException {
+        writer.writeStartElement(name);
+        writer.writeCharacters(value);
+        writer.writeEndElement();
     }
 }

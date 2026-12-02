@@ -43,13 +43,13 @@ public enum SearchModelEnum {
      * @param type 模式
      * @return {@link String} 搜索策略
      */
-    public static String getStrategy(int type) {
+    public static String getStrategy(Integer type) {
         for (SearchModelEnum value : SearchModelEnum.values()) {
-            if (value.getType() == (type)) {
+            if (value.getType().equals(type)) {
                 return value.getStrategy();
             }
         }
-        return null;
+        return MYSQL.strategy;
     }
 
 

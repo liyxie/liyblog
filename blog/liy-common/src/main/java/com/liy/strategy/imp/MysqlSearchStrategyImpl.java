@@ -2,7 +2,7 @@ package com.liy.strategy.imp;
 
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.liy.common.Constants;
+import org.springframework.web.util.HtmlUtils;
 import com.liy.mapper.ArticleMapper;
 import com.liy.strategy.SearchStrategy;
 import com.liy.utils.PageUtil;
@@ -25,7 +25,11 @@ public class MysqlSearchStrategyImpl implements SearchStrategy {
         Page<ApiArticleSearchVO> articlePage = articleMapper.selectSearchArticle(new Page<>(PageUtil.getPageNo(), PageUtil.getPageSize()),
                 keywords);
         //高亮处理
-        articlePage.getRecords().forEach(item -> item.setTitle(item.getTitle().replaceAll(keywords, Constants.PRE_TAG + keywords + Constants.POST_TAG)));
+        String term = HtmlUtils.htmlEscape(keywords);
+        articlePage.getRecords().forEach(item -> {
+            String title = HtmlUtils.htmlEscape(item.getTitle());
+            item.setTitle(title.replace(term, "<mark>" + term + "</mark>"));
+        });
 
         return articlePage;
     }

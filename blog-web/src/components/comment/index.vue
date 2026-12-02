@@ -100,7 +100,7 @@
                 </section>
                 <div class="body markdown-body">
                   <div class="markdown-content">
-                    <p v-html="item.content"></p>
+                    <p v-safe-html="item.content"></p>
                   </div>
                 </div>
                 <!-- 回复框 -->
@@ -192,7 +192,7 @@
                               style="color: #99ce00; text-decoration: none"
                               >@{{ childrenItem.replyNickname }}
                             </a>
-                            <span v-html="childrenItem.content"></span>
+                            <span v-safe-html="childrenItem.content"></span>
                           </p>
                         </div>
                       </div>
@@ -239,7 +239,7 @@ const chooseEmoji = ref(false);
 const commentContent = ref("");
 const opacity = ref(0);
 const show = ref(null);
-const user = ref(userStore.getUserInfo);
+const user = computed(() => userStore.getUserInfo);
 const articleId = ref(route.params.articleId);
 const pageData = ref({
   pageNo: 1,
@@ -254,6 +254,7 @@ const textareaRef = ref();
 const replyRef = ref();
 const loading = ref(false);
 
+const emit = defineEmits(["posted"]);
 const props = defineProps({
   articleUserId: {
     type: String,
@@ -339,6 +340,7 @@ function handleChooseEmoji(value) {
 }
 
 function reloadReply(index) {
+  emit("posted");
   let query = {
     pageNo: pageData.value.pageNo,
     pageSize: 5,
@@ -412,6 +414,7 @@ function addComment() {
     browserVersion: browser.browser + " " + browser.version,
   };
   postComment(comment).then((res) => {
+    emit("posted");
     pageData.value.pageNo = 1;
     getCommens();
     proxy.$modal.msgSuccess("评论成功");
@@ -436,7 +439,7 @@ function moreComment(val) {
 
 //分割地址
 function splitIpAddress(address) {
-  return address.split("|")[1];
+  return address?.split("|")[1] ?? "";
 }
 </script>
 <style lang="scss" scoped>
