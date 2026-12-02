@@ -12,6 +12,7 @@ import com.liy.enums.ReadTypeEnum;
 import com.liy.enums.SearchModelEnum;
 import com.liy.exception.BusinessException;
 import com.liy.handle.RelativeDateFormat;
+import com.liy.config.FileConfig;
 import com.liy.service.ApiArticleService;
 import com.liy.service.RedisService;
 import com.liy.service.SystemConfigService;
@@ -60,6 +61,8 @@ public class ApiArticleServiceImpl implements ApiArticleService {
 
     private final SearchStrategyContext searchStrategyContext;
 
+    private final FileConfig fileConfig;
+
     /**
      *  获取文章列表
      * @return
@@ -68,18 +71,10 @@ public class ApiArticleServiceImpl implements ApiArticleService {
     public ResponseResult selectArticleList(Integer categoryId,Integer tagId,String orderByDescColumn) {
         Page<ApiArticleListVO> articlePage = articleMapper.selectPublicArticleList(new Page<>(PageUtil.getPageNo(), PageUtil.getPageSize()),
                 categoryId,tagId,orderByDescColumn);
-        articlePage.getRecords().forEach(item ->{
+        articlePage.getRecords().forEach(item -> {
+            item.setAvatar(fileConfig.buildUrl(item.getAvatar()));
+            item.setUserAvatar(fileConfig.buildUrl(item.getUserAvatar()));
             setCommentAndLike(item);
-//            //获取文章
-//            int collectCount = collectMapper.selectCount(new LambdaQueryWrapper<Collect>().eq(Collect::getArticleId, item.getId()));
-//            item.setCollectCount(collectCount);
-//            //判断当前登录用户是否收藏该文章 标记为收藏
-//            if (StpUtil.getLoginIdDefaultNull() != null) {
-//                collectCount = collectMapper.selectCount(new LambdaQueryWrapper<Collect>().eq(Collect::getArticleId, item.getId())
-//                        .eq(Collect::getUserId,StpUtil.getLoginIdAsString()));
-//                item.setIsCollect(collectCount > 0);
-//            }
-            //格式化时间为几秒前 几分钟前等
             item.setFormatCreateTime(RelativeDateFormat.format(item.getCreateTime()));
         });
         return ResponseResult.success(articlePage);
@@ -105,6 +100,7 @@ public class ApiArticleServiceImpl implements ApiArticleService {
         apiArticleInfoVO.setCommentCount(Math.toIntExact(commentCount));
         Object likeCount = redisService.hGet(ARTICLE_LIKE_COUNT, id.toString());
         apiArticleInfoVO.setLikeCount(likeCount == null ? 0 : likeCount);
+        apiArticleInfoVO.setAvatar(fileConfig.buildUrl(apiArticleInfoVO.getAvatar()));
         // 获取浏览量
         Object value = redisService.hGet(ARTICLE_READING, id.toString());
         if (value instanceof List) {
@@ -268,6 +264,7 @@ public class ApiArticleServiceImpl implements ApiArticleService {
         }
         Article article = BeanCopyUtil.copyObject(dto, Article.class);
         article.setUserId(StpUtil.getLoginIdAsString());
+        article.setAvatar(fileConfig.stripDomain(article.getAvatar()));
         return article;
     }
 
@@ -305,6 +302,8 @@ public class ApiArticleServiceImpl implements ApiArticleService {
         }
         Page<ApiArticleListVO> list = articleMapper.selectMyArticle(new Page<>(PageUtil.getPageNo(), PageUtil.getPageSize()),userId,type);
         list.getRecords().forEach(item ->{
+            item.setAvatar(fileConfig.buildUrl(item.getAvatar()));
+            item.setUserAvatar(fileConfig.buildUrl(item.getUserAvatar()));
             List<Tags> tags = tagsMapper.selectTagByArticleId(item.getId());
             item.setTagList(tags);
 
@@ -342,6 +341,7 @@ public class ApiArticleServiceImpl implements ApiArticleService {
         if (articlePostDTO == null) {
             throw new BusinessException("文章不存在或不属于当前用户");
         }
+        articlePostDTO.setAvatar(fileConfig.buildUrl(articlePostDTO.getAvatar()));
         List<Tags> tags = tagsMapper.selectTagByArticleId(id);
         List<Long> tagList = tags.stream().map(Tags::getId).collect(Collectors.toList());
         articlePostDTO.setTagList(tagList);

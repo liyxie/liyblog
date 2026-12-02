@@ -97,6 +97,7 @@ onMounted(() => {
         highlight-current-row
         stripe
         fit
+        max-height="calc(100vh - 280px)"
       >
         <el-table-column label="表名称" align="center">
           <template #default="scope">

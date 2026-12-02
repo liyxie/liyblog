@@ -37,7 +37,7 @@ public class AliUploadStrategyImpl implements FileUploadStrategy {
         try (InputStream input = file.getInputStream()) {
             String key = StorageKeys.newKey(settings.getPath(), path, file);
             client.putObject(settings.getBucket(), key, input);
-            return StorageKeys.url(settings.getUrl(), key);
+            return key;
         } catch (IOException e) {
             throw new BusinessException("阿里云上传失败");
         } finally {

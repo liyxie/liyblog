@@ -4,6 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.liy.common.FileConstants;
 import com.liy.config.FileConfig;
 import com.liy.service.FileService;
+import com.liy.vo.file.UploadFileVO;
 import com.liy.common.Constants;
 import com.liy.common.ResponseResult;
 import com.liy.entity.Resource;
@@ -65,7 +66,7 @@ public class FileServiceImpl implements FileService {
 
         Resource resource = Resource.builder().url(key).type(suffix).platform(provider.getTypeName()).userId(StpUtil.getLoginIdAsString()).build();
         dataEventPublisherService.publishData(DataEventEnum.RESOURCE_ADD,resource);
-        return ResponseResult.success(key);
+        return ResponseResult.success(new UploadFileVO(fileConfig.buildUrl(provider, key), key));
     }
 
 

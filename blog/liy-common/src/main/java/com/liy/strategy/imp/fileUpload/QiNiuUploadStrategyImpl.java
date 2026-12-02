@@ -70,7 +70,7 @@ public class QiNiuUploadStrategyImpl implements FileUploadStrategy {
                 if (!response.isOK()) {
                     throw new BusinessException("七牛云上传失败");
                 }
-                return StorageKeys.url(settings.getUrl(), key);
+                return key;
             } finally {
                 response.close();
             }

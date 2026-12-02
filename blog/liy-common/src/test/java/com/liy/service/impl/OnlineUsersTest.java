@@ -6,6 +6,7 @@ import com.liy.service.RedisService;
 import com.liy.utils.PageUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import com.liy.config.FileConfig;
 
 import java.util.Arrays;
 import java.util.List;
@@ -18,7 +19,7 @@ import static org.mockito.Mockito.when;
 
 class OnlineUsersTest {
     private final RedisService redis = mock(RedisService.class);
-    private final UserServiceImpl users = new UserServiceImpl(null, redis);
+    private final UserServiceImpl users = new UserServiceImpl(null, redis, mock(FileConfig.class));
 
     @AfterEach
     void clearPage() {

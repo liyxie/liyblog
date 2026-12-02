@@ -20,7 +20,7 @@
 
       <el-drawer title="随机视频" v-model="drawer" :with-header="false" :before-close="closeVideo">
         <div class="video-container">
-          <video id="myVideo" style="width: 100%" controls autoplay :src="videoSrc" muted></video>
+          <video ref="videoRef" id="myVideo" style="width: 100%" controls autoplay :src="videoSrc" muted></video>
         </div>
         <div style="margin-left: 20px; margin-top: 10px">
           <el-button type="primary" icon="DArrowRight" @click="nextVideo"></el-button>
@@ -174,49 +174,25 @@
                 </div>
 
                 <div class="tag">
-                  <el-tooltip class="box-item" effect="dark" content="文章分类" placement="top">
-                    <el-tag class="hand-style" @click="handleClike(item.categoryId, '/category')">
-                      <i class="el-icon-folder-opened"></i>
-                      {{ item.categoryName }}
-                    </el-tag>
-                  </el-tooltip>
-                  <el-tooltip  class="box-item" effect="light" content="文章标签" placement="top" v-for="tag in item.tagList"
-                    :key="tag.id">
-                    <el-tag :type="tagStyle[Math.round(Math.random() * 4)]" class="hand-style"
-                      @click="handleClike(tag.id, '/tags')">
-                      <i class="el-icon-collection-tag"></i>
-                      {{ tag.name }}
-                    </el-tag>
-                  </el-tooltip>
+                  <span
+                    class="tag-item hand-style"
+                    :style="{ backgroundColor: `${randomColor()}` }"
+                    @click="handleClike(item.categoryId, '/category')"
+                  >
+                    {{ item.categoryName }}
+                  </span>
+                  <span
+                    v-for="(tag, tagIndex) in item.tagList"
+                    :key="tag.id || tagIndex"
+                    class="tag-item hand-style"
+                    :style="{ backgroundColor: `${randomColor()}` }"
+                    @click="handleClike(tag.id, '/tags')"
+                  >
+                    {{ tag.name }}
+                  </span>
                 </div>
 
                 <div class="articleOhter">
-                  <!-- <span class="item">
-                    <el-icon>
-                      <View />
-                    </el-icon>
-                    <span class="name">阅读</span>{{ item.quantity }}
-                  </span>
-                  <span class="item">
-                    <el-icon>
-                      <ChatLineRound />
-                    </el-icon>
-                    <span class="name">评论</span>{{ item.commentCount }}
-                  </span> -->
-                  <!-- <span class="item">
-                                        <span v-if="item.isCollect">
-                                            <i style="font-size: 1rem;" class="el-icon-star-on"></i>
-                                            <span class="name">收藏</span>{{ item.collectCount }}
-                                        </span>
-                                        <span v-else>
-                                            <i style="font-size: 1rem;" class="el-icon-star-off"></i>
-                                            <span class="name">收藏</span>{{ item.collectCount }}
-                                        </span>
-                                    </span> -->
-                  <!-- <span class="item">
-                    <i style="font-size: 0.8rem" class="iconfont icon-dianzan1"></i>
-                    <span class="name">赞</span>{{ item.likeCount }}
-                  </span> -->
                   <span class="item">
                     <el-icon>
                       <Clock />
@@ -293,17 +269,6 @@
                   </span>
                 </div>
               </li>
-              <!-- <li v-show="isShow(6)">
-                <div class="guanzhu-item qqgroup">
-                  <svg-icon name="qqgroup" />
-                  <a class="hand-style" href="javascript:;">
-                    {{ webInfo.qqGroup }}
-                  </a>
-                  <span title="点击复制" @click="copy(webInfo.qqGroup)" class="copyBtn name hand-style">
-                    QQ群
-                  </span>
-                </div>
-              </li> -->
               <li v-show="isShow(3)">
                 <div class="guanzhu-item github">
                   <svg-icon name="github" />
@@ -371,7 +336,8 @@ import { listArticle, featchHomeData, listCategory, listTool } from "@/api";
 import { listSay } from "@/api/say";
 import SiteInfo from "@/components/authorInfo/index.vue";
 import { useSiteStore } from "@/store/moudel/site.js";
-import { ref } from "vue";
+import { nextTick, ref, watch } from "vue";
+import { randomColor } from "@/utils/color.js";
 import { storeToRefs } from "pinia"; //引入pinia转换
 import MenuList from "@/components/comment/MenuList.vue";
 
@@ -381,6 +347,13 @@ const router = useRouter();
 const siteStore = useSiteStore();
 const webInfo = storeToRefs(siteStore).getWebInfo;
 const drawer = ref(false);
+const videoRef = ref(null);
+watch(drawer, async (open) => {
+  if (open) {
+    await nextTick();
+    videoRef.value?.play()?.catch(() => {});
+  }
+});
 const videoSrc = ref("http://api.yujn.cn/api/zzxjj.php");
 const bannerList = ref([]);
 const { articles: articleList, page, pages, loading, failed, select, loadNext } = useArticleList(listArticle, 10);
@@ -389,7 +362,6 @@ const toolList = ref([])
 const categoryList = ref([])
 const tagList = ref([]);
 const newArticleList = ref([]);
-const tagStyle = ref(["success", "info", "warning", "danger"]);
 const sayList = ref([]);
 const currentIndex = ref(0);
 let timer;
@@ -453,8 +425,7 @@ function closeVideo(done) {
   //   })
   //   .catch(() => {
   //   });
-  var video = document.getElementById('myVideo');
-  video?.pause();
+  videoRef.value?.pause();
   done();
 }
 //复制
@@ -1354,11 +1325,19 @@ onMounted(() => {
             }
 
             .tag {
-              display: inline-block;
+              display: flex;
+              flex-wrap: wrap;
+              gap: 8px;
               margin-left: 20px;
 
-              .el-tag {
-                margin-right: 8px;
+              .tag-item {
+                display: inline-flex;
+                align-items: center;
+                padding: 2px 10px;
+                border-radius: 999px;
+                color: #fff;
+                font-size: 12px;
+                line-height: 20px;
               }
             }
 

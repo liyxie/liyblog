@@ -22,10 +22,6 @@ final class StorageKeys {
         }
     }
 
-    static String url(String base, String key) {
-        return StringUtils.stripEnd(base, "/") + "/" + key;
-    }
-
     static String objectKey(String value, String base, String prefix) {
         if (StringUtils.isBlank(value)) {
             throw new BusinessException("文件标识不能为空");

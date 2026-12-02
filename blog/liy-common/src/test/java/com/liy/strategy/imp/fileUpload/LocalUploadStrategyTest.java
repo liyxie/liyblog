@@ -24,12 +24,14 @@ class LocalUploadStrategyTest {
         local.setUrl("https://media.example/img/");
         FileConfig settings = mock(FileConfig.class);
         when(settings.getFileConfigByEnum(FileUpdateModelEnum.LOCAL)).thenReturn(local);
+        when(settings.publicBase(local)).thenReturn(local.getUrl());
         when(settings.getLocalUploadRoot()).thenReturn(root);
         LocalUploadStrategyImpl store = new LocalUploadStrategyImpl(settings);
         byte[] bytes = Base64.getDecoder().decode("R0lGODlhAQABAIABAP///wAAACwAAAAAAQABAAACAkQBADs=");
-        String url = store.fileUpload(new MockMultipartFile("file", "pixel.gif", "image/gif", bytes), "common/");
-        assertThat(url).startsWith(local.getUrl() + "common/").endsWith(".gif");
-        Path saved = root.resolve(url.substring(local.getUrl().length()));
+        String key = store.fileUpload(new MockMultipartFile("file", "pixel.gif", "image/gif", bytes), "common/");
+        String url = local.getUrl() + key;
+        assertThat(key).startsWith("common/").endsWith(".gif");
+        Path saved = root.resolve(key);
         assertThat(Files.readAllBytes(saved)).isEqualTo(bytes);
         assertThat(store.deleteFile(url)).isTrue();
         assertThat(saved).doesNotExist();

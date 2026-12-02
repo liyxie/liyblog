@@ -507,13 +507,13 @@ const rules = ref({
 //编辑器上传视频
 async function uploadVideo(file: File, insertFn: (src: string, poster: string) => void) {
   const { data } = await uploadFile(file);
-  insertFn(data, "");
+  insertFn(data.url, "");
 }
 
 //编辑器上传图片
 async function contentUpload(file: File, insertFn: (src: string, alt: string, href: string) => void) {
   const { data } = await uploadFile(file);
-  insertFn(data, "", data);
+  insertFn(data.url, "", data.url);
 }
 //创建富文本编辑框
 function onCreated(editor: any) {
@@ -544,7 +544,7 @@ function getWebConfigFun() {
 async function uploadSettingImage(file: File, field: string) {
   try {
     const { data } = await uploadFile(file);
-    formData[field] = data;
+    formData[field] = data.url;
   } finally {
     loading.value = false;
   }

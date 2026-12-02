@@ -7,6 +7,7 @@ import com.liy.service.ApiCollectService;
 import com.liy.common.ResponseResult;
 import com.liy.entity.Collect;
 import com.liy.entity.Tags;
+import com.liy.config.FileConfig;
 import com.liy.mapper.CollectMapper;
 import com.liy.mapper.TagsMapper;
 import com.liy.utils.PageUtil;
@@ -26,6 +27,7 @@ public class ApiCollectServiceImpl implements ApiCollectService {
     private final CollectMapper collectMapper;
 
     private final TagsMapper tagsMapper;
+    private final FileConfig fileConfig;
 
     /**
      * 我的收藏列表
@@ -35,6 +37,8 @@ public class ApiCollectServiceImpl implements ApiCollectService {
     public ResponseResult selectCollectList() {
         Page<ApiArticleListVO> list = collectMapper.selectCollectList(new Page<ApiArticleListVO>(PageUtil.getPageNo(), PageUtil.getPageSize()),StpUtil.getLoginIdAsString());
         list.getRecords().forEach(item ->{
+            item.setAvatar(fileConfig.buildUrl(item.getAvatar()));
+            item.setUserAvatar(fileConfig.buildUrl(item.getUserAvatar()));
             List<Tags> tags = tagsMapper.selectTagByArticleId(item.getId());
             item.setTagList(tags);
         });

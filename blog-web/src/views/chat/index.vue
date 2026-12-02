@@ -354,7 +354,7 @@ function uploadSectionFile(param) {
       if (session !== connectionVersion || roomId !== selectUserOnline.value?.receiveId) return;
       //上传之后发送消息
       const image = document.createElement("img");
-      image.src = res.data;
+      image.src = res.data.url;
       image.alt = "";
       image.className = "messageImg";
       const content = image.outerHTML;

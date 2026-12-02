@@ -2,9 +2,12 @@ package com.liy.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckRole;
+import com.liy.common.Constants;
 import com.liy.annotation.OperationLogger;
 import com.liy.common.ResponseResult;
 import com.liy.service.FileService;
+import com.liy.service.FileMigrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class FileController {
 
     private final FileService fileService;
+    private final FileMigrationService fileMigrationService;
 
     @SaCheckLogin
     @RequestMapping(value = "/upload",method = RequestMethod.POST)
@@ -35,5 +39,13 @@ public class FileController {
     @Operation(summary = "批量删除文件")
     public ResponseResult delBatchFile(String key){
         return fileService.delBatchFile(key);
+    }
+
+    @SaCheckRole(Constants.ADMIN_CODE)
+    @OperationLogger("迁移文件URL（剥离域名）")
+    @RequestMapping(value = "/migrate", method = RequestMethod.POST)
+    @Operation(summary = "迁移存量文件URL")
+    public ResponseResult migrateFileUrls() {
+        return fileMigrationService.migrateFileUrls();
     }
 }

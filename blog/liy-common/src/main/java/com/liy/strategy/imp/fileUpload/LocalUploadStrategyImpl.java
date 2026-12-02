@@ -1,14 +1,12 @@
 package com.liy.strategy.imp.fileUpload;
 
 import com.liy.config.FileConfig;
-import com.liy.entity.SystemFileConfig;
 import com.liy.enums.file.FileUpdateModelEnum;
 import com.liy.exception.BusinessException;
 import com.liy.strategy.FileUploadStrategy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -20,17 +18,8 @@ import java.nio.file.Path;
 public class LocalUploadStrategyImpl implements FileUploadStrategy {
     private final FileConfig fileConfig;
 
-    private String publicBase() {
-        SystemFileConfig local = fileConfig.getFileConfigByEnum(FileUpdateModelEnum.LOCAL);
-        if (local != null && local.getUrl() != null && !local.getUrl().isBlank()) {
-            return local.getUrl();
-        }
-        return ServletUriComponentsBuilder.fromCurrentContextPath().path("/img").toUriString();
-    }
-
     @Override
     public String fileUpload(MultipartFile file, String path) {
-        String base = publicBase();
         try {
             String key = StorageKeys.newKey("", path, file);
             Path root = Files.createDirectories(fileConfig.getLocalUploadRoot()).toRealPath();
@@ -45,7 +34,7 @@ public class LocalUploadStrategyImpl implements FileUploadStrategy {
                 Files.deleteIfExists(target);
                 throw e;
             }
-            return StorageKeys.url(base, key);
+            return key;
         } catch (IOException e) {
             throw new BusinessException("本地文件上传失败");
         }
@@ -55,7 +44,7 @@ public class LocalUploadStrategyImpl implements FileUploadStrategy {
     public Boolean deleteFile(String... keys) {
         try {
             Path directory = fileConfig.getLocalUploadRoot();
-            String base = publicBase();
+            String base = fileConfig.publicBase(fileConfig.getFileConfigByEnum(FileUpdateModelEnum.LOCAL));
             for (String value : keys) {
                 String key = StorageKeys.objectKey(value, base, "");
                 Path file = directory.resolve(key);

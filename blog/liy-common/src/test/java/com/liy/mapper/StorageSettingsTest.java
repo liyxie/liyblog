@@ -1,6 +1,7 @@
 package com.liy.mapper;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.liy.config.FileConfig;
 import com.liy.dto.system.UpdateSystemConfigDTO;
 import com.liy.entity.SystemConfig;
 import com.liy.entity.SystemFileConfig;
@@ -11,10 +12,40 @@ import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class StorageSettingsTest {
+    @Test
+    void resolvesRelativeKeysWithTheMatchingProviderAndKeepsExternalUrls() {
+        SystemFileConfig local = new SystemFileConfig();
+        local.setId(1);
+        local.setUrl("https://media.example/");
+        local.setTypeName("local");
+        SystemFileConfig cloud = new SystemFileConfig();
+        cloud.setId(2);
+        cloud.setUrl("https://media.example/bucket/");
+        cloud.setTypeName("cloud");
+        SystemConfig site = new SystemConfig();
+        site.setFileUploadWay(2);
+        var providers = mock(SystemFileConfigMapper.class);
+        var sites = mock(SystemConfigMapper.class);
+        when(providers.selectList(null)).thenReturn(List.of(local, cloud));
+        when(sites.selectOne(null)).thenReturn(site);
+        FileConfig settings = new FileConfig(providers, sites);
+        settings.init();
+
+        String key = "common/image.gif";
+        String url = settings.buildUrl(key);
+        assertThat(url).isEqualTo("https://media.example/bucket/" + key);
+        assertThat(settings.stripDomain(url)).isEqualTo(key);
+        assertThat(settings.buildUrlByTypeName("local", key)).isEqualTo("https://media.example/" + key);
+        assertThat(settings.buildUrl("https://external.example/image")).isEqualTo("https://external.example/image");
+    }
+
     @Test
     void acceptsReplacementCredentialsButNeverSerializesThem() throws Exception {
         ObjectMapper json = new ObjectMapper();

@@ -8,6 +8,7 @@ import com.liy.service.RedisService;
 import com.liy.utils.IpUtil;
 import com.liy.vo.article.ApiArticleInfoVO;
 import org.junit.jupiter.api.Test;
+import com.liy.config.FileConfig;
 import org.mockito.MockedStatic;
 
 import java.util.List;
@@ -25,7 +26,7 @@ class ArticleReadAccessTest {
     private final RedisService redis = mock(RedisService.class);
     private final CommentMapper comments = mock(CommentMapper.class);
     private final ApiArticleServiceImpl service = new ApiArticleServiceImpl(articles, redis, mock(TagsMapper.class),
-            comments, null, mock(CollectMapper.class), mock(FollowedMapper.class), null);
+            comments, null, mock(CollectMapper.class), mock(FollowedMapper.class), null, mock(FileConfig.class));
 
     private ApiArticleInfoVO detail(Integer readType) {
         // MyBatis returns a fresh result for every HTTP request.

@@ -11,6 +11,7 @@ import com.liy.mapper.ArticleMapper;
 import com.liy.mapper.TagsMapper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.Test;
+import com.liy.config.FileConfig;
 import org.mockito.MockedStatic;
 
 import java.util.List;
@@ -24,7 +25,7 @@ class ArticleSubmissionTest {
     private final ArticleMapper articles = mock(ArticleMapper.class);
     private final TagsMapper tags = mock(TagsMapper.class);
     private final ApiArticleServiceImpl service = new ApiArticleServiceImpl(
-            articles, null, tags, null, null, null, null, null);
+            articles, null, tags, null, null, null, null, null, mock(FileConfig.class));
 
     @Test
     void authorCanEditADraftWithoutSupplyingAnOwnerOrTags() {

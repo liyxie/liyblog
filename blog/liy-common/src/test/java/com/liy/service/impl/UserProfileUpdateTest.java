@@ -4,6 +4,7 @@ import com.liy.dto.user.SystemUserDTO;
 import com.liy.entity.User;
 import com.liy.mapper.UserMapper;
 import org.junit.jupiter.api.Test;
+import com.liy.config.FileConfig;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -13,7 +14,7 @@ import static org.mockito.Mockito.verify;
 
 class UserProfileUpdateTest {
     private final UserMapper mapper = mock(UserMapper.class);
-    private final UserServiceImpl service = new UserServiceImpl(null, null);
+    private final UserServiceImpl service = new UserServiceImpl(null, null, mock(FileConfig.class));
 
     UserProfileUpdateTest() {
         ReflectionTestUtils.setField(service, "baseMapper", mapper);

@@ -44,7 +44,7 @@ public class TXUploadStrategyImpl implements FileUploadStrategy {
             metadata.setContentLength(file.getSize());
             metadata.setContentType(file.getContentType());
             client.putObject(settings.getBucket(), key, input, metadata);
-            return StorageKeys.url(settings.getUrl(), key);
+            return key;
         } catch (IOException e) {
             throw new BusinessException("腾讯云上传失败");
         } finally {

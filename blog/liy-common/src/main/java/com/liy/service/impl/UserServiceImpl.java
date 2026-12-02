@@ -16,6 +16,7 @@ import com.liy.entity.Menu;
 import com.liy.entity.User;
 import com.liy.exception.BusinessException;
 import com.liy.mapper.UserMapper;
+import com.liy.config.FileConfig;
 import com.liy.service.MenuService;
 import com.liy.service.RedisService;
 import com.liy.service.UserService;
@@ -38,7 +39,7 @@ import java.util.*;
 import static com.liy.common.ResultCode.ERROR_USER_NOT_EXIST;
 
 /**
- * @author blue
+ * @author liy
  * @description:
  * @date 2021/7/30 17:25
  */
@@ -51,6 +52,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     private final RedisService redisService;
 
+    private final FileConfig fileConfig;
+
 
     /**
      * 用户列表
@@ -60,7 +63,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      */
     @Override
     public ResponseResult selectUserPage(String username, Integer loginType) {
-        Page<SystemUserInfoVO> page = baseMapper.selectPageRecord(new Page<>(PageUtil.getPageNo(), PageUtil.getPageSize()),username,loginType);
+        Page<SystemUserInfoVO> page = baseMapper.selectPageRecord(new Page<>(PageUtil.getPageNo(), PageUtil.getPageSize()), username, loginType);
+        page.getRecords().forEach(u -> u.setAvatar(fileConfig.buildUrl(u.getAvatar())));
         return ResponseResult.success(page);
     }
 
@@ -72,6 +76,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Override
     public ResponseResult selectUserById(String id) {
         SystemUserVO user = baseMapper.getById(id);
+        if (user != null) {
+            user.setAvatar(fileConfig.buildUrl(user.getAvatar()));
+        }
         return ResponseResult.success(user);
     }
 
@@ -88,6 +95,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new BusinessException("用户名已存在!");
         }
         User user = BeanCopyUtil.copyObject(dto,User.class);
+        user.setAvatar(fileConfig.stripDomain(user.getAvatar()));
         user.setPassword(AesEncryptUtil.aesEncrypt(user.getPassword()));
         baseMapper.insert(user);
         user.setPassword(null);
@@ -104,8 +112,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     public ResponseResult updateUser(User user) {
         // 密码由专用接口校验并加密，资料编辑只更新个人资料和角色。
         user = User.builder().id(user.getId()).username(user.getUsername())
-                .nickname(user.getNickname()).avatar(user.getAvatar()).intro(user.getIntro())
-                .bjCover(user.getBjCover()).webSite(user.getWebSite())
+                .nickname(user.getNickname()).avatar(fileConfig.stripDomain(user.getAvatar())).intro(user.getIntro())
+                .bjCover(fileConfig.stripDomain(user.getBjCover())).webSite(user.getWebSite())
                 .roleId(user.getRoleId()).status(user.getStatus()).build();
         baseMapper.updateById(user);
         return ResponseResult.success();
@@ -130,6 +138,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Override
     public ResponseResult getCurrentUserInfo() {
         SystemUserVO user = baseMapper.getById(StpUtil.getLoginIdAsString());
+        user.setAvatar(fileConfig.buildUrl(user.getAvatar()));
         List<String> list = menuService.selectButtonPermissions(user.getId());
         user.setPerms(list);
         return ResponseResult.success(user);
