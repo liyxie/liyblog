@@ -2,6 +2,7 @@ package com.liy.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.liy.common.ResponseResult;
 import com.liy.entity.Calendar;
@@ -48,6 +49,7 @@ public class CalendarServiceImpl extends ServiceImpl<CalendarMapper, Calendar> i
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult addCalendar(Calendar calendar) {
+        calendar.setId(null);
         calendar.setCreatorId(StpUtil.getLoginIdAsString());
         calendar.setCreateTime(new Date());
         calendar.setUpdateTime(new Date());
@@ -72,20 +74,14 @@ public class CalendarServiceImpl extends ServiceImpl<CalendarMapper, Calendar> i
     public ResponseResult updateCalendar(Calendar calendar) {
         String creatorId = StpUtil.getLoginIdAsString();
         
-        Calendar existCalendar = baseMapper.selectOne(
-            new LambdaQueryWrapper<Calendar>()
-                .eq(Calendar::getId, calendar.getId())
-                .eq(Calendar::getCreatorId, creatorId)
-                .eq(Calendar::getIsDelete, 0)
-        );
-        
-        if (existCalendar == null) {
-            return ResponseResult.error("日历事件不存在或无权限修改");
-        }
-        
+        calendar.setCreatorId(null);
+        calendar.setCreateTime(null);
+        calendar.setIsDelete(null);
         calendar.setUpdateTime(new Date());
-        calendar.setCreatorId(creatorId);
-        baseMapper.updateById(calendar);
+        int rows = baseMapper.update(calendar, new LambdaQueryWrapper<Calendar>()
+                .eq(Calendar::getId, calendar.getId()).eq(Calendar::getCreatorId, creatorId)
+                .eq(Calendar::getIsDelete, 0));
+        if (rows == 0) return ResponseResult.error("日历事件不存在或无权限修改");
         return ResponseResult.success();
     }
 
@@ -99,21 +95,12 @@ public class CalendarServiceImpl extends ServiceImpl<CalendarMapper, Calendar> i
     public ResponseResult deleteCalendar(List<Long> list) {
         String creatorId = StpUtil.getLoginIdAsString();
         
-        for (Long id : list) {
-            Calendar calendar = baseMapper.selectOne(
-                new LambdaQueryWrapper<Calendar>()
-                    .eq(Calendar::getId, id)
-                    .eq(Calendar::getCreatorId, creatorId)
-                    .eq(Calendar::getIsDelete, 0)
-            );
-            
-            if (calendar != null) {
-                calendar.setIsDelete(1);
-                calendar.setUpdateTime(new Date());
-                baseMapper.updateById(calendar);
-            }
+        if (!list.isEmpty()) {
+            baseMapper.update(null, new LambdaUpdateWrapper<Calendar>()
+                    .set(Calendar::getIsDelete, 1).set(Calendar::getUpdateTime, new Date())
+                    .in(Calendar::getId, list).eq(Calendar::getCreatorId, creatorId)
+                    .eq(Calendar::getIsDelete, 0));
         }
-        
         return ResponseResult.success();
     }
 
