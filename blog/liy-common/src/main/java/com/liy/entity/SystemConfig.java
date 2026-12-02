@@ -52,6 +52,7 @@ public class SystemConfig implements Serializable {
     @Schema(description = "邮箱发件人")
     private String emailUsername;
     @Schema(description = "邮箱授权码")
+    @TableField(updateStrategy = FieldStrategy.NOT_NULL)
     private String emailPassword;
     @Schema(description = "邮箱端口")
     private int emailPort;
@@ -84,7 +85,9 @@ public class SystemConfig implements Serializable {
         systemConfig.setOpenEmailActivate(systemConfigDto.getOpenEmailActivate());
         systemConfig.setEmailHost(systemConfigDto.getEmailHost());
         systemConfig.setEmailUsername(systemConfigDto.getEmailUsername());
-        systemConfig.setEmailPassword(systemConfigDto.getEmailPassword());
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(systemConfigDto.getEmailPassword())) {
+            systemConfig.setEmailPassword(systemConfigDto.getEmailPassword());
+        }
         systemConfig.setEmailPort(systemConfigDto.getEmailPort());
         systemConfig.setOpenEmail(systemConfigDto.getOpenEmail());
         systemConfig.setFileUploadWay(systemConfigDto.getFileUploadWay());

@@ -18,6 +18,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import com.liy.exception.BusinessException;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -69,21 +72,26 @@ public class SystemConfigServiceImpl extends ServiceImpl<SystemConfigMapper, Sys
     public ResponseResult updateSystemConfig(UpdateSystemConfigDTO systemConfig) {
         // 更新系统配置
         SystemConfig newSystemConfig = SystemConfig.DtoToPo(systemConfig);
-        int i = baseMapper.updateById(newSystemConfig);
-
-        // 更新文件上传
-        List<SystemFileConfig> systemFileConfigList = systemConfig.getSystemFileConfigVOList().stream()
-                .filter(Objects::nonNull)
-                .map(SystemFileConfig::voToPo)
-                .collect(Collectors.toList());
-
-        int j = systemFileConfigMapper.updateBatchById(systemFileConfigList);
-
-        // 更新当前文件存储配置
-        fileConfig.init();
-        fileUploadStrategyContext.init();
-
-        return ResponseResult.check(i, j);
+        if (baseMapper.updateById(newSystemConfig) == 0 && baseMapper.selectById(newSystemConfig.getId()) == null) {
+            throw new BusinessException("系统配置不存在");
+        }
+        if (systemConfig.getSystemFileConfigVOList() != null) {
+            for (SystemFileConfigVO item : systemConfig.getSystemFileConfigVOList()) {
+                if (item == null) continue;
+                SystemFileConfig settings = SystemFileConfig.voToPo(item);
+                if (systemFileConfigMapper.updateSettings(settings) == 0 && systemFileConfigMapper.selectById(settings.getId()) == null) {
+                    throw new BusinessException("文件存储配置不存在");
+                }
+            }
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                fileConfig.init();
+                fileUploadStrategyContext.init();
+            }
+        });
+        return ResponseResult.success();
     }
 
     //---------自定义方法----------

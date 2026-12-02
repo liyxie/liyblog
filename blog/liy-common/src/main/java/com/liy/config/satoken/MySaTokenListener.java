@@ -2,7 +2,6 @@ package com.liy.config.satoken;
 
 import cn.dev33.satoken.listener.SaTokenListener;
 import cn.dev33.satoken.stp.SaLoginModel;
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.json.JSONUtil;
 import com.liy.common.RedisConstants;
 import com.liy.entity.User;
@@ -35,7 +34,7 @@ public class MySaTokenListener implements SaTokenListener {
 
     private final RedisService redisService;
 
-    @Value("${spring.sa-token.timeout}")
+    @Value("${sa-token.timeout}")
     private Integer timeout;
 
     /** 每次登录时触发 */
@@ -43,13 +42,13 @@ public class MySaTokenListener implements SaTokenListener {
     public void doLogin(String loginType, Object loginId, String tokenValue, SaLoginModel loginModel) {
         //修改登录信息
         String ip = IpUtil.getIp();
-        String cityInfo = IpUtil.getCityInfo(ip);
+        String cityInfo = IpUtil.getIp2region(ip);
         UserAgent userAgent = IpUtil.getUserAgent(Objects.requireNonNull(IpUtil.getRequest()));
         userMapper.updateLoginInfo(loginId,ip,cityInfo,userAgent.getOperatingSystem().getName(),userAgent.getBrowser().getName());
 
         User user = userMapper.selectById(loginId.toString());
         //暂时使用内存方式存储在线用户信息
-        String token = StpUtil.getTokenValue();
+        String token = tokenValue;
 
         OnlineUser build = OnlineUser.builder()
                 .avatar(user.getAvatar())
@@ -61,9 +60,15 @@ public class MySaTokenListener implements SaTokenListener {
                 .tokenValue(token)
                 .nickname(userMapper.getById(loginId).getNickname())
                 .browser(userAgent.getBrowser().getName()).build();
-        redisService.setCacheObject(RedisConstants.LOGIN_TOKEN + token, JSONUtil.toJsonStr(build), timeout, TimeUnit.SECONDS);
+        long ttl = loginModel.getTimeout() == null ? timeout : loginModel.getTimeout();
+        String key = RedisConstants.LOGIN_TOKEN + token;
+        if (ttl < 0) {
+            redisService.setCacheObject(key, JSONUtil.toJsonStr(build));
+        } else {
+            redisService.setCacheObject(key, JSONUtil.toJsonStr(build), Math.toIntExact(ttl), TimeUnit.SECONDS);
+        }
 
-        logger.info("用户已登录,useId:{},token:{}", loginId, token);
+        logger.info("用户已登录,useId:{}", loginId);
     }
 
 
@@ -71,21 +76,21 @@ public class MySaTokenListener implements SaTokenListener {
     @Override
     public void doLogout(String loginType, Object loginId, String tokenValue) {
         redisService.deleteObject(RedisConstants.LOGIN_TOKEN + tokenValue);
-        logger.info("用户已注销,useId:{},token:{}", loginId, tokenValue);
+        logger.info("用户已注销,useId:{}", loginId);
     }
 
     /** 每次被踢下线时触发 */
     @Override
     public void doKickout(String loginType, Object loginId, String tokenValue) {
         redisService.deleteObject(RedisConstants.LOGIN_TOKEN + tokenValue);
-        logger.info("用户已踢下线,useId:{},token:{}", loginId, tokenValue);
+        logger.info("用户已踢下线,useId:{}", loginId);
     }
 
     /** 每次被顶下线时触发 */
     @Override
     public void doReplaced(String loginType, Object loginId, String tokenValue) {
         redisService.deleteObject(RedisConstants.LOGIN_TOKEN + tokenValue);
-        logger.info("用户已顶下线,useId:{},token:{}", loginId, tokenValue);
+        logger.info("用户已顶下线,useId:{}", loginId);
     }
 
 
@@ -121,7 +126,6 @@ public class MySaTokenListener implements SaTokenListener {
     @Override
     public void doLogoutSession(String id) {
         // ...
-        logger.info("user doLogoutSession,id:{}", id);
     }
 
     @Override

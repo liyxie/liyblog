@@ -2,6 +2,7 @@ package com.liy.vo.system;
 
 
 import com.liy.entity.SystemFileConfig;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -25,8 +26,10 @@ public class SystemFileConfigVO implements Serializable {
   @Schema(description = "存储空间/桶")
   private String bucket;
   @Schema(description = "公钥/腾讯secretId")
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
   private String accessKey;
   @Schema(description = "私钥")
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
   private String secretKey;
   @Schema(description = "存储主路径")
   private String path;
@@ -41,8 +44,6 @@ public class SystemFileConfigVO implements Serializable {
     systemFileConfigVO.setUrl(systemFileConfig.getUrl());
     systemFileConfigVO.setArea(systemFileConfig.getArea());
     systemFileConfigVO.setBucket(systemFileConfig.getBucket());
-    systemFileConfigVO.setAccessKey(systemFileConfig.getAccessKey());
-    systemFileConfigVO.setSecretKey(systemFileConfig.getSecretKey());
     systemFileConfigVO.setPath(systemFileConfig.getPath());
     return systemFileConfigVO;
   }

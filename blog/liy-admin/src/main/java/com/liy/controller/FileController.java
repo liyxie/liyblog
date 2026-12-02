@@ -1,6 +1,7 @@
 package com.liy.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import com.liy.annotation.OperationLogger;
 import com.liy.common.ResponseResult;
 import com.liy.service.FileService;
@@ -21,6 +22,7 @@ public class FileController {
 
     private final FileService fileService;
 
+    @SaCheckLogin
     @RequestMapping(value = "/upload",method = RequestMethod.POST)
     @Operation(summary = "上传文件")
     public ResponseResult upload(MultipartFile multipartFile){

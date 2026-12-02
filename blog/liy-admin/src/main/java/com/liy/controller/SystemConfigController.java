@@ -2,6 +2,11 @@ package com.liy.controller;
 
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
+import com.liy.common.Constants;
+import com.liy.common.ResultCode;
+import com.liy.exception.BusinessException;
+import com.liy.mapper.MenuMapper;
 import com.liy.annotation.OperationLogger;
 import com.liy.common.ResponseResult;
 import com.liy.dto.system.UpdateSystemConfigDTO;
@@ -30,10 +35,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class SystemConfigController {
 
     private final SystemConfigService systemConfigService;
+    private final MenuMapper menuMapper;
 
     @RequestMapping(value = "/getConfig",method = RequestMethod.GET)
     @Operation(summary = "查询系统配置")
     public ResponseResult getSystemConfig(){
+        String userId = StpUtil.getLoginIdAsString();
+        if (!StpUtil.hasRole(Constants.ADMIN_CODE) && !menuMapper.hasAssignedComponent(userId, "/system/systemConfig")) {
+            throw new BusinessException(ResultCode.NO_PERMISSION);
+        }
         return systemConfigService.getSystemConfig();
     }
 

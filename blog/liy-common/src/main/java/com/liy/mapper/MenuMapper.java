@@ -2,7 +2,7 @@ package com.liy.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.liy.entity.Menu;
-import io.lettuce.core.dynamic.annotation.Param;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -19,6 +19,8 @@ import java.util.List;
 public interface MenuMapper extends BaseMapper<Menu> {
 
     List<String> getMenuByUserId(Object loginId);
+
+    boolean hasAssignedComponent(@Param("userId") String userId, @Param("component") String component);
 
     List<String> selectButtonPermissions(@Param("userId") String userId, @Param("isAdmin")Boolean isAdmin);
 }

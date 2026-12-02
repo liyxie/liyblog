@@ -80,6 +80,12 @@ public class RedisServiceImpl implements RedisService {
         return operation.get(key);
     }
 
+    @Override
+    public List<Object> getCacheObjects(Collection<String> keys) {
+        ValueOperations<String, Object> operation = redisTemplate.opsForValue();
+        return keys.isEmpty() ? Collections.emptyList() : operation.multiGet(keys);
+    }
+
     /**
      * 删除单个对象
      *

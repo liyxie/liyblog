@@ -1,8 +1,14 @@
 package com.liy.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.liy.common.Constants;
+import com.liy.common.RedisConstants;
 import com.liy.common.ResponseResult;
+import com.liy.common.ResultCode;
+import com.liy.exception.BusinessException;
+import com.liy.mapper.MenuMapper;
 import com.liy.utils.PageUtil;
 import com.liy.vo.cache.CacheVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,97 +27,91 @@ import java.util.*;
 @RequiredArgsConstructor
 @Tag(name = "后台缓存监控")
 public class CacheController {
+    private static final List<String> COUNTERS = List.of(RedisConstants.BLOG_VIEWS_COUNT, RedisConstants.UNIQUE_VISITOR_COUNT);
+    private static final List<String> HASHES = List.of(RedisConstants.ARTICLE_LIKE_COUNT, RedisConstants.TAG_CLICK_VOLUME);
+    private static final List<String> SERVER_FIELDS = List.of("redis_version", "redis_mode", "tcp_port", "connected_clients",
+            "uptime_in_days", "used_memory_human", "used_cpu_user_children", "maxmemory_human", "aof_enabled",
+            "rdb_last_bgsave_status", "instantaneous_input_kbps", "instantaneous_output_kbps");
 
-    private final RedisTemplate<String,String> redisTemplate;
+    private final RedisTemplate<String, Object> redisTemplate;
+    private final MenuMapper menuMapper;
 
-    @GetMapping(value = "/getCacheInfo")
-    @Operation(summary = "缓存信息")
-    public ResponseResult getCacheInfo() {
-        Properties info = (Properties) redisTemplate.execute((RedisCallback<Object>) RedisServerCommands::info);
-        Properties commandStats = (Properties) redisTemplate.execute((RedisCallback<Object>) connection -> connection.info("commandstats"));
-        Object dbSize = redisTemplate.execute((RedisCallback<Object>) RedisServerCommands::dbSize);
-
-        Map<String, Object> result = new HashMap<>(3);
-        result.put("info", info);
-        result.put("dbSize", dbSize);
-        List<Map<String, String>> pieList = new ArrayList<>();
-        commandStats.stringPropertyNames().forEach(key -> {
-            Map<String, String> data = new HashMap<>(2);
-            String property = commandStats.getProperty(key);
-            data.put("name", StringUtils.removeStart(key, "cmdstat_"));
-            data.put("value", StringUtils.substringBetween(property, "calls=", ",usec"));
-            pieList.add(data);
-        });
-        result.put("commandStats", pieList);
-        return ResponseResult.success(result);
+    private void checkMonitorAccess() {
+        String userId = StpUtil.getLoginIdAsString();
+        if (!StpUtil.hasRole(Constants.ADMIN_CODE) && !menuMapper.hasAssignedComponent(userId, "/monitor/cache")) {
+            throw new BusinessException(ResultCode.NO_PERMISSION);
+        }
     }
 
-    @GetMapping(value = "/list")
-    @Operation(summary = "缓存key列表")
+    private void checkMetricKey(String key) {
+        if (!COUNTERS.contains(key) && !HASHES.contains(key)) {
+            throw new BusinessException("该缓存不属于可监控的统计项目");
+        }
+    }
+
+    @GetMapping("/getCacheInfo")
+    @Operation(summary = "缓存信息")
+    public ResponseResult getCacheInfo() {
+        checkMonitorAccess();
+        Properties info = redisTemplate.execute((RedisCallback<Properties>) RedisServerCommands::info);
+        Properties commandStats = redisTemplate.execute((RedisCallback<Properties>) connection -> connection.info("commandstats"));
+        Long dbSize = redisTemplate.execute((RedisCallback<Long>) RedisServerCommands::dbSize);
+
+        Map<String, String> fields = new HashMap<>();
+        if (info != null) {
+            for (String field : SERVER_FIELDS) {
+                if (info.containsKey(field)) {
+                    fields.put(field, info.getProperty(field));
+                }
+            }
+        }
+        List<Map<String, String>> commands = new ArrayList<>();
+        if (commandStats != null) {
+            for (String name : commandStats.stringPropertyNames()) {
+                String calls = StringUtils.substringBetween(commandStats.getProperty(name), "calls=", ",usec");
+                if (calls != null) {
+                    commands.add(Map.of("name", StringUtils.removeStart(name, "cmdstat_"), "value", calls));
+                }
+            }
+        }
+        return ResponseResult.success(Map.of("info", fields, "dbSize", dbSize == null ? 0 : dbSize, "commandStats", commands));
+    }
+
+    @GetMapping("/list")
+    @Operation(summary = "可监控的缓存统计项")
     public ResponseResult selectCacheKeysPage() {
-        Page<CacheVO> page = new Page<CacheVO>();
-
-        Set<String> keys = redisTemplate.keys("*");
-        if (keys == null || keys.size() == 0) {
-            return ResponseResult.success(page);
-        }
-        //分页获取
-        int startIndex = (int) ((PageUtil.getPageNo() - 1) * PageUtil.getPageSize());
-        int endIndex = (int) Math.min(startIndex + PageUtil.getPageSize(), keys.size());
-        List<String> list = new ArrayList<>(keys).subList(startIndex, endIndex);
-
-        List<CacheVO> cacheVOS = new ArrayList<>();
-        for (String key : list) {
-            CacheVO cacheVO = new CacheVO();
-            cacheVO.setKey(key);
-            cacheVOS.add(cacheVO);
-        }
-        page.setRecords(cacheVOS);
-        page.setTotal(keys.size());
-
+        checkMonitorAccess();
+        List<String> monitored = new ArrayList<>(COUNTERS);
+        monitored.addAll(HASHES);
+        monitored.removeIf(key -> !Boolean.TRUE.equals(redisTemplate.hasKey(key)));
+        Collections.sort(monitored);
+        long current = Math.max(1L, PageUtil.getPageNo());
+        long size = Math.max(1L, PageUtil.getPageSize());
+        Page<CacheVO> page = new Page<>(current, size, monitored.size());
+        long offset = Math.min(current - 1, monitored.size()) * Math.min(size, monitored.size());
+        page.setRecords(monitored.stream().skip(offset).limit(size).map(key -> {
+            CacheVO item = new CacheVO();
+            item.setKey(key);
+            return item;
+        }).toList());
         return ResponseResult.success(page);
     }
 
-    @GetMapping(value = "/getValue/{key}")
-    @Operation(summary = "根据键获取值")
+    @GetMapping("/getValue/{key}")
+    @Operation(summary = "读取缓存统计值")
     public ResponseResult getValue(@PathVariable String key) {
-        String type = (String) redisTemplate.execute(
-                (RedisCallback<String>) connection -> String.valueOf(connection.type(key.getBytes()))
-        );
-
-        Object data = null;
-        switch (Objects.requireNonNull(type)) {
-            case "STRING":
-                // key的类型是字符串
-                data = redisTemplate.opsForValue().get(key);
-                break;
-            case "LIST":
-                // key的类型是列表
-                data = redisTemplate.opsForList().range(key, 0, -1);
-                break;
-            case "SET":
-                // key的类型是集合
-                data = redisTemplate.boundSetOps(key).members();
-                break;
-            case "ZSET":
-                // key的类型是有序集合
-                data = redisTemplate.opsForZSet().range(key,0,-1);
-                break;
-            case "HASH":
-                // key的类型是哈希表
-                data = redisTemplate.opsForHash().entries(key);
-                break;
-            default:
-                break;
-        }
+        checkMonitorAccess();
+        checkMetricKey(key);
+        Object data = COUNTERS.contains(key) ? redisTemplate.opsForValue().get(key) : redisTemplate.opsForHash().entries(key);
         return ResponseResult.success(data);
     }
 
     @SaCheckPermission("system:cache:delete")
-    @DeleteMapping(value = "/delete/{key}")
-    @Operation(summary = "根据键删除缓存")
+    @DeleteMapping("/delete/{key}")
+    @Operation(summary = "删除缓存统计项")
     public ResponseResult deleteCache(@PathVariable String key) {
+        checkMonitorAccess();
+        checkMetricKey(key);
         return ResponseResult.success(redisTemplate.delete(key));
     }
-
 }

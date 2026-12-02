@@ -239,7 +239,6 @@ public class ApiUserServiceImpl implements ApiUserService {
             return;
         }
         String result = com.alibaba.fastjson.JSONObject.toJSONString(response.getData());
-        log.info("第三方登录验证结果:{}", result);
 
         com.alibaba.fastjson.JSONObject jsonObject = JSON.parseObject(result);
         Object uuid = jsonObject.get("uuid");

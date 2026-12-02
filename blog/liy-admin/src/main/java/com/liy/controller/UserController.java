@@ -1,6 +1,8 @@
 package com.liy.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaCheckRole;
+import com.liy.common.Constants;
 import com.liy.annotation.OperationLogger;
 import com.liy.common.ResponseResult;
 import com.liy.dto.user.SystemUserDTO;
@@ -83,6 +85,7 @@ public class UserController {
         return userService.updatePassword(userPasswordDTO);
     }
 
+    @SaCheckRole(Constants.ADMIN_CODE)
     @GetMapping(value = "/online")
     @Operation(summary = "查看在线用户")
     public ResponseResult listOnlineUsers(String keywords) {

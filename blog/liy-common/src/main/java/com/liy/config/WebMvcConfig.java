@@ -2,8 +2,18 @@ package com.liy.config;
 
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.router.SaRouter;
+import com.liy.common.Constants;
+import com.liy.common.ResultCode;
+import com.liy.exception.BusinessException;
+import com.liy.mapper.UserMapper;
 import com.liy.config.intercept.PageableInterceptor;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.web.servlet.resource.PathResourceResolver;
+import java.io.IOException;
+import java.nio.file.Path;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.*;
 
@@ -14,10 +24,12 @@ import org.springframework.web.servlet.config.annotation.*;
  */
 @Configuration
 @EnableWebMvc
+@RequiredArgsConstructor
 public class WebMvcConfig implements WebMvcConfigurer  {
+    private final UserMapper userMapper;
 
-    @Value("${file.upload-folder}")
-    private String UPLOAD_FOLDER;
+
+    private final FileConfig fileConfig;
 
 
     /**
@@ -29,10 +41,14 @@ public class WebMvcConfig implements WebMvcConfigurer  {
         registry.addInterceptor(new PageableInterceptor());
 
         // 注册Sa-Token的路由拦截器
-        registry.addInterceptor(new SaInterceptor(handle -> StpUtil.checkLogin()))
-                .addPathPatterns("/system/**")
-//                .addPathPatterns("/v1/**")
-                .excludePathPatterns("/login","/logout","/verify");
+        registry.addInterceptor(new SaInterceptor(handler ->
+                SaRouter.match("/system/**").notMatch("/system/file/upload").check(route -> {
+                    String userId = StpUtil.getLoginIdAsString();
+                    if (!StpUtil.hasRole(Constants.ADMIN_CODE) && userMapper.getMenuId(userId).isEmpty()) {
+                        throw new BusinessException(ResultCode.NO_PERMISSION);
+                    }
+                })))
+                .addPathPatterns("/**");
 
     }
 
@@ -42,7 +58,17 @@ public class WebMvcConfig implements WebMvcConfigurer  {
         registry.addResourceHandler("/webjars/**").addResourceLocations(
                     "classpath:/META-INF/resources/webjars/");
         registry.addResourceHandler("doc.html").addResourceLocations("classpath:/META-INF/resources/");
-        registry.addResourceHandler("/img/**").addResourceLocations("fileUpload:" + UPLOAD_FOLDER);
+        registry.addResourceHandler("/img/**")
+                .addResourceLocations(new FileSystemResource(fileConfig.getLocalUploadRoot().toString() + "/"))
+                .resourceChain(false).addResolver(new PathResourceResolver() {
+                    @Override
+                    protected Resource getResource(String path, Resource location) throws IOException {
+                        Path root = fileConfig.getLocalUploadRoot();
+                        Resource file = super.getResource(path, new FileSystemResource(root.toString() + "/"));
+                        return file != null && file.getFile().toPath().toRealPath().startsWith(root.toRealPath())
+                                ? file : null;
+                    }
+                });
     }
 
     /**

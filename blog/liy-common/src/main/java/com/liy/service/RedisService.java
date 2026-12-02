@@ -49,6 +49,8 @@ public interface RedisService {
      */
     Object getCacheObject(String key);
 
+    List<Object> getCacheObjects(Collection<String> keys);
+
     /**
      * 删除单个对象
      *

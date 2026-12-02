@@ -17,8 +17,6 @@ import java.util.List;
 @Mapper
 public interface SystemFileConfigMapper extends BaseMapper<SystemFileConfig> {
 
-    int updateBatchById(@Param("systemFileConfigList") List<SystemFileConfig> systemFileConfigList);
-
-    void MyUpdateById(@Param("systemFileConfig") SystemFileConfig systemFileConfig);
+    int updateSettings(SystemFileConfig settings);
 
 }

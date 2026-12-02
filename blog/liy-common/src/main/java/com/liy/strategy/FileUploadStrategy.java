@@ -11,7 +11,7 @@ public interface FileUploadStrategy {
     /**
      * 初始化
      */
-    void init();
+    default void init() {}
 
     /**
      * 上传文件

@@ -52,11 +52,6 @@ public class OperationLoggerAspect {
 
     private final ExceptionLogMapper exceptionLogMapper;
 
-    /**
-     * 开始时间
-     */
-    Date startTime;
-
     @Pointcut(value = "@annotation(operationLogger)")
     public void pointcut(OperationLogger operationLogger) {
 
@@ -70,13 +65,13 @@ public class OperationLoggerAspect {
         if  (!StpUtil.hasRole(Constants.ADMIN_CODE)) {
             throw new BusinessException(NO_PERMISSION);
         }
-        startTime = DateUtil.getNowDate();
+        long startTime = System.nanoTime();
 
         //先执行业务
         Object result = joinPoint.proceed();
         try {
             // 日志收集
-            handle(joinPoint, request);
+            handle(joinPoint, request, startTime);
 
         } catch (Exception e) {
             logger.error("日志记录出错!", e);
@@ -95,7 +90,7 @@ public class OperationLoggerAspect {
         SystemUserVO user = (SystemUserVO) StpUtil.getSession().get(CURRENT_USER);
 
         ExceptionLog exception = ExceptionLog.builder().ip(ip).ipSource(IpUtil.getIp2region(ip))
-                .params(paramsJson).username(user.getUsername()).method(joinPoint.getSignature().getName())
+                .params(paramsJson).username(user == null ? null : user.getUsername()).method(joinPoint.getSignature().getName())
                 .exceptionJson(JSON.toJSONString(e)).exceptionMessage(e.getMessage()).operation(operationName)
                 .createTime(DateUtil.getNowDate()).build();
         exceptionLogMapper.insert(exception);
@@ -107,7 +102,7 @@ public class OperationLoggerAspect {
      * @param point
      * @throws Exception
      */
-    private void handle(ProceedingJoinPoint point, HttpServletRequest request) throws Exception {
+    private void handle(ProceedingJoinPoint point, HttpServletRequest request, long startTime) throws Exception {
 
         Method currentMethod = AspectUtil.INSTANCE.getMethod(point);
 
@@ -130,8 +125,7 @@ public class OperationLoggerAspect {
         String url = request.getRequestURI();
 
         // 存储日志
-        Date endTime = new Date();
-        Long spendTime = endTime.getTime() - startTime.getTime();
+        long spendTime = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime);
         AdminLog adminLog = new AdminLog(ip, IpUtil.getIp2region(ip), type, url, user.getNickname(),
                 paramsJson, point.getTarget().getClass().getName(),
                 point.getSignature().getName(), operationName, spendTime);
@@ -153,6 +147,8 @@ public class OperationLoggerAspect {
 
         boolean isContains = paramMap.containsKey("request");
         if (isContains) paramMap.remove("request");
-        return JSONObject.toJSONString(paramMap);
+        return JSONObject.toJSONString(paramMap, (com.alibaba.fastjson.serializer.PropertyFilter)
+                (source, name, value) -> !name.toLowerCase(java.util.Locale.ROOT)
+                        .matches(".*(password|token|secret|credential|captchacode|accesskey|privatekey).*"));
     }
 }

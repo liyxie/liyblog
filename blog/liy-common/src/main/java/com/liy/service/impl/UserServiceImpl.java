@@ -2,6 +2,7 @@ package com.liy.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.json.JSONUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -26,6 +27,7 @@ import com.liy.vo.user.SystemUserInfoVO;
 import com.liy.vo.user.SystemUserVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -178,25 +180,26 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Override
     public ResponseResult listOnlineUsers(String keywords) {
 
-        int pageNo = PageUtil.getPageNo().intValue();
-        int pageSize = PageUtil.getPageSize().intValue();
-
-        Collection<String> keys = redisService.keys(RedisConstants.LOGIN_TOKEN.concat( "*"));
-        List<String> totalList = new ArrayList<>(keys);
-        int fromIndex = (pageNo-1) * pageSize;
-        int toIndex = totalList.size() - fromIndex > pageSize ? fromIndex + pageSize : totalList.size();
-        List<String> onlineUserList = totalList.subList(fromIndex, toIndex);
-
-        List<OnlineUser> resultList = new ArrayList<>();
-        for (String key : onlineUserList) {
-            Object userObj = redisService.getCacheObject(key);
-            OnlineUser onlineUser = JSONUtil.toBean(userObj.toString(), OnlineUser.class);
-            resultList.add(onlineUser);
+        Collection<String> keys = redisService.keys(RedisConstants.LOGIN_TOKEN + "*");
+        String search = StringUtils.trimToEmpty(keywords);
+        List<OnlineUser> users = redisService.getCacheObjects(keys).stream()
+                .filter(Objects::nonNull)
+                .map(value -> JSONUtil.toBean(value.toString(), OnlineUser.class))
+                .filter(user -> search.isEmpty() || StringUtils.containsIgnoreCase(user.getNickname(), search))
+                .sorted(Comparator.comparing(OnlineUser::getLoginTime, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(OnlineUser::getTokenValue, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        long pageSize = Math.min(Integer.MAX_VALUE, Math.max(1L, PageUtil.getPageSize()));
+        long pageIndex = Math.min(users.size(), Math.max(1L, PageUtil.getPageNo()) - 1);
+        int start = (int) Math.min(users.size(), pageIndex * pageSize);
+        int end = (int) Math.min(users.size(), start + pageSize);
+        List<OnlineUser> records = users.subList(start, end);
+        for (OnlineUser record : records) {
+            if (record.getTokenValue() != null) {
+                record.setTokenValue(DigestUtil.sha256Hex(record.getTokenValue()));
+            }
         }
-        Map<String,Object> map = new HashMap<>();
-        map.put("total",totalList.size());
-        map.put("records",resultList);
-        return ResponseResult.success(map);
+        return ResponseResult.success(Map.of("total", users.size(), "records", records));
     }
 
     /**
@@ -206,9 +209,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      */
     @Override
     public ResponseResult kick(String token) {
-        log.info("当前踢下线的用户token为:{}",token);
-        StpUtil.logoutByTokenValue(token);
-        redisService.deleteObject(RedisConstants.LOGIN_TOKEN.concat( token));
+        for (String key : redisService.keys(RedisConstants.LOGIN_TOKEN + "*")) {
+            String sessionToken = key.substring(RedisConstants.LOGIN_TOKEN.length());
+            if (DigestUtil.sha256Hex(sessionToken).equals(token)) {
+                StpUtil.logoutByTokenValue(sessionToken);
+                redisService.deleteObject(key);
+                break;
+            }
+        }
         return ResponseResult.success();
     }
 }

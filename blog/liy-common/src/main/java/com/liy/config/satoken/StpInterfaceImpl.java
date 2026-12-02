@@ -2,6 +2,7 @@ package com.liy.config.satoken;
 
 import cn.dev33.satoken.stp.StpInterface;
 import com.liy.mapper.MenuMapper;
+import com.liy.common.Constants;
 import com.liy.mapper.RoleMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -27,7 +28,8 @@ public class StpInterfaceImpl implements StpInterface {
      */
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
-        return menuMapper.getMenuByUserId(loginId);
+        boolean admin = roleMapper.selectByUserId(loginId).contains(Constants.ADMIN_CODE);
+        return menuMapper.selectButtonPermissions(loginId.toString(), admin);
     }
 
     /**

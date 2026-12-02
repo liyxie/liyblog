@@ -4,10 +4,10 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.liy.common.FileConstants;
 import com.liy.config.FileConfig;
 import com.liy.service.FileService;
-import com.liy.service.SystemConfigService;
 import com.liy.common.Constants;
 import com.liy.common.ResponseResult;
 import com.liy.entity.Resource;
+import com.liy.entity.SystemFileConfig;
 import com.liy.enums.DataEventEnum;
 import com.liy.enums.file.FileUpdateModelEnum;
 import com.liy.event.DataEventPublisherService;
@@ -19,7 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.Objects;
+import java.io.InputStream;
+import java.util.Arrays;
 
 
 @Service
@@ -40,23 +41,29 @@ public class FileServiceImpl implements FileService {
     @Override
     public ResponseResult upload(MultipartFile file) {
 
+        if (file == null || file.isEmpty()) return ResponseResult.error("请选择文件");
         if (file.getSize() > 1024 * 1024 * 10) {
             return ResponseResult.error("文件大小不能大于10M");
         }
         //获取文件后缀
         String suffix;
-        try {
-            suffix = FileUtils.getExtension(file.getInputStream());
-            if (!Constants.FIELD_SUFFIX.toUpperCase().contains(suffix.toUpperCase())) {
+        try (InputStream input = file.getInputStream()) {
+            suffix = FileUtils.getExtension(input);
+            if (Arrays.stream(Constants.FIELD_SUFFIX.split(",")).noneMatch(suffix::equalsIgnoreCase)) {
                 return ResponseResult.error("请选择jpg,jpeg,gif,png,mp4格式的图片");
             }
         }catch (IOException e){
             e.printStackTrace();
             throw new BusinessException("文件类型识别错误");
         }
-        String key = fileUploadStrategyContext.executeFileUploadStrategy(file, FileConstants.Common);
+        SystemFileConfig provider = fileConfig.getNowFileConfig();
+        FileUpdateModelEnum mode = FileUpdateModelEnum.getEnumByType(provider.getId());
+        if (mode == null) {
+            throw new BusinessException("不支持当前文件存储方式");
+        }
+        String key = fileUploadStrategyContext.executeFileUploadStrategy(mode, file, FileConstants.Common);
 
-        Resource resource = Resource.builder().url(key).type(suffix).platform(fileConfig.getNowFileConfig().getTypeName()).userId(StpUtil.getLoginIdAsString()).build();
+        Resource resource = Resource.builder().url(key).type(suffix).platform(provider.getTypeName()).userId(StpUtil.getLoginIdAsString()).build();
         dataEventPublisherService.publishData(DataEventEnum.RESOURCE_ADD,resource);
         return ResponseResult.success(key);
     }

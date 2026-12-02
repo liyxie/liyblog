@@ -13,6 +13,8 @@ import com.liy.mapper.UserMapper;
 import com.liy.service.LoginService;
 import com.liy.service.RedisService;
 import com.liy.utils.AesEncryptUtil;
+import com.liy.enums.UserStatusEnum;
+import static com.liy.common.ResultCode.DISABLE_ACCOUNT;
 import com.liy.vo.user.VerifyCodeVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -73,14 +75,16 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(ERROR_EXCEPTION_MOBILE_CODE);
         }
 
-        log.info(dto.toString());
+        redisService.deleteObject(CAPTCHA_CODE + dto.getCaptchaKey());
         //校验用户名和密码
         User user = userMapper.selectNameAndPassword(dto.getUsername(), AesEncryptUtil.aesEncrypt(dto.getPassword()));
         if (user == null){
             throw new BusinessException(ERROR_PASSWORD.desc);
         }
 
-        if (dto.getRememberMe()) {
+        if (user.getStatus() == UserStatusEnum.disable.code) throw new BusinessException(DISABLE_ACCOUNT);
+
+        if (Boolean.TRUE.equals(dto.getRememberMe())) {
             StpUtil.login(user.getId(),new SaLoginModel().setTimeout(60 * 60 * 24 * 7));
         }else {
             StpUtil.login(user.getId(),"system");

@@ -1,6 +1,7 @@
 package com.liy.exception;
 
 import cn.dev33.satoken.exception.NotLoginException;
+import cn.dev33.satoken.exception.NotRoleException;
 import cn.dev33.satoken.exception.NotPermissionException;
 import com.liy.common.ResponseResult;
 import org.apache.commons.lang3.StringUtils;
@@ -60,6 +61,12 @@ public class GlobalException {
     public ResponseResult NotPermissionExceptionHandler(NotPermissionException ex) {
         logger.error( " msg : " + ex.getMessage(), ex);
         return ResponseResult.error(NO_PERMISSION.getCode(),"无此权限：" + ex.getCode());
+    }
+
+    @ExceptionHandler(NotRoleException.class)
+    @ResponseBody
+    public ResponseResult roleDenied(NotRoleException ex) {
+        return ResponseResult.error(NO_PERMISSION.getCode(), NO_PERMISSION.getDesc());
     }
 
     // java异常异常

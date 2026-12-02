@@ -46,8 +46,12 @@ public class SystemFileConfig {
     systemFileConfig.setUrl(systemFileConfigVO.getUrl());
     systemFileConfig.setArea(systemFileConfigVO.getArea());
     systemFileConfig.setBucket(systemFileConfigVO.getBucket());
-    systemFileConfig.setAccessKey(systemFileConfigVO.getAccessKey());
-    systemFileConfig.setSecretKey(systemFileConfigVO.getSecretKey());
+    if (org.apache.commons.lang3.StringUtils.isNotBlank(systemFileConfigVO.getAccessKey())) {
+      systemFileConfig.setAccessKey(systemFileConfigVO.getAccessKey());
+    }
+    if (org.apache.commons.lang3.StringUtils.isNotBlank(systemFileConfigVO.getSecretKey())) {
+      systemFileConfig.setSecretKey(systemFileConfigVO.getSecretKey());
+    }
     systemFileConfig.setPath(systemFileConfigVO.getPath());
     return systemFileConfig;
   }
