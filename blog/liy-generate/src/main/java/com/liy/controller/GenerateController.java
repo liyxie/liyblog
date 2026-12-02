@@ -4,6 +4,10 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.liy.common.ResponseResult;
 import com.liy.service.GenerateService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -33,9 +37,11 @@ public class GenerateController {
      */
     @GetMapping("/download")
     @SaCheckPermission("system:generate:download")
-    public ResponseResult download(String tableName,String downloadPath) throws IOException
-    {
-        generateService.download(tableName,downloadPath);
-        return ResponseResult.success();
+    public ResponseEntity<byte[]> download(@RequestParam String tableName) throws IOException {
+        byte[] archive = generateService.download(tableName);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(tableName + ".zip").build().toString())
+                .body(archive);
     }
 }

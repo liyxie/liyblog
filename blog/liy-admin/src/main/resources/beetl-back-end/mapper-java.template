@@ -1,7 +1,7 @@
-package ${package};
+package com.liy.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import ${impPo};
+import com.liy.entity.${entityName};
 
 <% var date = date(); %>
 /*

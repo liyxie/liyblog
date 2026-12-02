@@ -349,8 +349,8 @@ onMounted(() => {
                   调用方法
                   <el-tooltip placement="top">
                     <template #content>
-                      Bean调用示例：blogQuartz.blogParams('blog')
-                      <br />Class类调用示例：com.liy.quartz.BlogQuartz.blogParams('blog')
+                      Bean调用示例：blogQuartz.ryParams('blog')
+                      <br />已注册任务类示例：com.liy.quartz.BlogQuartz.ryParams('blog')
                       <br />参数说明：支持字符串，布尔类型，长整型，浮点型，整型
                     </template>
                     <el-icon s>

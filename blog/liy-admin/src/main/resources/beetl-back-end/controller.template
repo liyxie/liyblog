@@ -1,19 +1,15 @@
-package ${package};
+package com.liy.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import com.liy.common.ResponseResult;
 import com.liy.annotation.OperationLogger;
-import ${impPo};
-import ${impVo};
-import ${impService};
+import com.liy.entity.${entityName};
+import com.liy.service.${entityName}Service;
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import java.math.BigDecimal;
+import java.util.Date;
 
 @RestController
 @RequestMapping(value="/system/${strutil.toLowerCase(entityName)}")
@@ -34,23 +30,25 @@ public class ${entityName}Controller {
      *${tableComment}详情
      **/
     @RequestMapping(value="/info/{id}", method = RequestMethod.GET)
-    public ResponseResult select${entityName}ById(@PathVariable Integer id) {
+    public ResponseResult select${entityName}ById(@PathVariable ${idType} id) {
         return ${varName}Service.select${entityName}ById(id);
     }
 
 	/**
      *添加${tableComment}
      **/
-    @OperationLogger(value = "添加${tableComment}")
+    @SaCheckPermission("system:${varName}:add")
+    @OperationLogger(value = "添加${entityName}")
     @RequestMapping(value="/add", method=RequestMethod.POST)
     public ResponseResult add${entityName}(@RequestBody ${entityName} ${varName}) {
-        return ${varName}Service.add${varName}(${varName});
+        return ${varName}Service.add${entityName}(${varName});
     }
 
     /**
      *修改${tableComment}
      **/
-    @OperationLogger(value = "修改${tableComment}")
+    @SaCheckPermission("system:${varName}:update")
+    @OperationLogger(value = "修改${entityName}")
     @RequestMapping(value="/update", method=RequestMethod.PUT)
     public ResponseResult update${entityName}(@RequestBody ${entityName} ${varName}) {
         return ${varName}Service.update${entityName}(${varName});
@@ -59,7 +57,8 @@ public class ${entityName}Controller {
     /**
      *删除${tableComment}
      **/
-    @OperationLogger(value = "删除${tableComment}")
+    @SaCheckPermission("system:${varName}:delete")
+    @OperationLogger(value = "删除${entityName}")
     @RequestMapping(value="/delete", method=RequestMethod.DELETE)
     public ResponseResult delete${entityName}ByIds(@RequestBody List<${idType}> ids) {
         return ${varName}Service.delete${entityName}ByIds(ids);

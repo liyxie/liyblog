@@ -1,10 +1,13 @@
 package com.liy.utils;
 
 import com.liy.entity.Job;
-import com.liy.utils.SpringUtil;
+import com.liy.quartz.JobTarget;
+import com.liy.exception.BusinessException;
+import org.springframework.aop.support.AopUtils;
+import java.lang.reflect.Modifier;
+import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.LinkedList;
 import java.util.List;
@@ -22,56 +25,38 @@ public class JobInvokeUtil {
      */
     public static void invokeMethod(Job job) throws Exception
     {
-        String invokeTarget = job.getInvokeTarget();
-        String beanName = getBeanName(invokeTarget);
-        String methodName = getMethodName(invokeTarget);
-        List<Object[]> methodParams = getMethodParams(invokeTarget);
+        resolve(job.getInvokeTarget(), true);
+    }
 
-        if (!isValidClassName(beanName))
-        {
-            Object bean = SpringUtil.getBean(beanName);
-            invokeMethod(bean, methodName, methodParams);
-        }
-        else
-        {
-            Object bean = Class.forName(beanName).newInstance();
-            invokeMethod(bean, methodName, methodParams);
+    public static void validate(String target) {
+        try {
+            resolve(target, false);
+        } catch (ReflectiveOperationException | IllegalArgumentException e) {
+            throw new BusinessException("找不到任务方法或参数不匹配");
         }
     }
 
-    /**
-     * 调用任务方法
-     *
-     * @param bean 目标对象
-     * @param methodName 方法名称
-     * @param methodParams 方法参数
-     */
-    private static void invokeMethod(Object bean, String methodName, List<Object[]> methodParams)
-            throws NoSuchMethodException, SecurityException, IllegalAccessException, IllegalArgumentException,
-            InvocationTargetException
-    {
-//        System.out.println(methodParams.toString());
-//        System.out.println(bean.toString());
-        if (methodParams != null && methodParams.size() > 0)
-        {
-            Method method = bean.getClass().getDeclaredMethod(methodName, getMethodParamsType(methodParams));
-            method.invoke(bean, getMethodParamsValue(methodParams));
-        }
-        else
-        {
-            Method method = bean.getClass().getDeclaredMethod(methodName);
-            method.invoke(bean);
-        }
-    }
+    private static void resolve(String target, boolean execute) throws ReflectiveOperationException {
+        String name = getBeanName(target);
+        List<Object[]> params = getMethodParams(target);
+        if (params == null) params = List.of();
 
-    /**
-     * 校验是否为为class包名
-     *
-     * @return true是 false否
-     */
-    public static boolean isValidClassName(String invokeTarget)
-    {
-        return StringUtils.countMatches(invokeTarget, ".") > 1;
+        for (Map.Entry<String, JobTarget> entry :
+                SpringUtil.getApplicationContext().getBeansOfType(JobTarget.class).entrySet()) {
+            JobTarget bean = entry.getValue();
+            Class<?> type = AopUtils.getTargetClass(bean);
+            if (!entry.getKey().equals(name) && !type.getName().equals(name)) continue;
+            Method method = type.getDeclaredMethod(getMethodName(target), getMethodParamsType(params));
+            if (!Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers())
+                    || method.isSynthetic() || method.getReturnType() != void.class) {
+                throw new BusinessException("任务目标必须是公开的实例方法且没有返回值");
+            }
+            if (execute) {
+                AopUtils.selectInvocableMethod(method, bean.getClass()).invoke(bean, getMethodParamsValue(params));
+            }
+            return;
+        }
+        throw new BusinessException("任务目标未注册");
     }
 
     /**

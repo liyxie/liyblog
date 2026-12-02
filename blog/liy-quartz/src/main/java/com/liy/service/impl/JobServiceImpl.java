@@ -13,10 +13,12 @@ import com.liy.exception.BusinessException;
 import com.liy.mapper.JobMapper;
 import com.liy.mapper.UserMapper;
 import com.liy.utils.CronUtil;
+import com.liy.utils.JobInvokeUtil;
 import com.liy.utils.ScheduleUtil;
 import com.liy.service.JobService;
 import com.liy.utils.PageUtil;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.quartz.JobDataMap;
 import org.quartz.JobKey;
@@ -25,6 +27,8 @@ import org.quartz.SchedulerException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.Assert;
 
 import jakarta.annotation.PostConstruct;
@@ -40,6 +44,7 @@ import java.util.List;
  * @since 2021-12-08
  */
 @Service
+@Slf4j
 @RequiredArgsConstructor(onConstructor = @__(@Autowired))
 public class JobServiceImpl extends ServiceImpl<JobMapper, Job> implements JobService {
 
@@ -84,6 +89,7 @@ public class JobServiceImpl extends ServiceImpl<JobMapper, Job> implements JobSe
     @Override
     public ResponseResult selectJobById(Long jobId) {
         Job job = baseMapper.selectById(jobId);
+        if (job == null) return ResponseResult.error("任务不存在");
         Date nextExecution = CronUtil.getNextExecution(job.getCronExpression());
         job.setNextValidTime(nextExecution);
         return ResponseResult.success(job);
@@ -101,6 +107,7 @@ public class JobServiceImpl extends ServiceImpl<JobMapper, Job> implements JobSe
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult addJob(Job job) throws SchedulerException, TaskException {
         checkCronIsValid(job);
+        JobInvokeUtil.validate(job.getInvokeTarget());
 
         User user = userMapper.selectById(StpUtil.getLoginIdAsString());
         job.setCreateBy(user.getUsername());
@@ -115,6 +122,7 @@ public class JobServiceImpl extends ServiceImpl<JobMapper, Job> implements JobSe
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult updateJob(Job job) throws SchedulerException, TaskException {
         checkCronIsValid(job);
+        JobInvokeUtil.validate(job.getInvokeTarget());
 
         User user = userMapper.selectById(StpUtil.getLoginIdAsString());
         job.setUpdateBy(user.getUsername());
@@ -135,7 +143,38 @@ public class JobServiceImpl extends ServiceImpl<JobMapper, Job> implements JobSe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult deleteJob(List<Long> ids) {
-        baseMapper.deleteByIds(ids);
+        if (ids.isEmpty()) {
+            return ResponseResult.success();
+        }
+        List<Job> jobs = baseMapper.selectList(new LambdaQueryWrapper<Job>()
+                .in(Job::getJobId, ids).orderByAsc(Job::getJobId).last("FOR UPDATE"));
+        if (jobs.isEmpty()) {
+            return ResponseResult.success();
+        }
+        baseMapper.deleteByIds(jobs.stream().map(Job::getJobId).toList());
+        // Quartz 默认使用内存存储。数据库提交失败时，恢复已经移除的调度。
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    for (Job job : jobs) {
+                        try {
+                            if (!scheduler.checkExists(ScheduleUtil.getJobKey(job.getJobId(), job.getJobGroup()))) {
+                                ScheduleUtil.createScheduleJob(scheduler, job);
+                            }
+                        } catch (SchedulerException | TaskException e) {
+                            log.error("恢复定时任务失败，任务 ID {}", job.getJobId(), e);
+                        }
+                    }
+                }
+            }
+        });
+        try {
+            scheduler.deleteJobs(jobs.stream()
+                    .map(job -> ScheduleUtil.getJobKey(job.getJobId(), job.getJobGroup())).toList());
+        } catch (SchedulerException e) {
+            throw new BusinessException("删除任务调度失败：" + e.getMessage());
+        }
         return ResponseResult.success();
     }
 

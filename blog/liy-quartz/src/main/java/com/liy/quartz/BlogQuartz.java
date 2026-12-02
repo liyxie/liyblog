@@ -22,7 +22,7 @@ import static com.liy.common.RedisConstants.TAG_CLICK_VOLUME;
  */
 @Component("blogQuartz")
 @RequiredArgsConstructor
-public class BlogQuartz {
+public class BlogQuartz implements JobTarget {
     private final RedisService redisService;
 
     private final ArticleService articleService;

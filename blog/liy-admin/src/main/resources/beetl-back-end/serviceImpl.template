@@ -1,12 +1,18 @@
-package ${package}.impl;
+package com.liy.service.impl;
 
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
-import ${package}.${entityName}Service;
+import com.liy.service.${entityName}Service;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.transaction.annotation.Transactional;
-import ${impEntity};
-import ${impMapper};
+import com.liy.entity.${entityName};
+import com.liy.mapper.${entityName}Mapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.liy.common.ResponseResult;
+import com.liy.utils.PageUtil;
+import java.util.List;
+import java.math.BigDecimal;
+import java.util.Date;
 
 <% var date = date(); %>
 /*
@@ -21,13 +27,13 @@ public class ${entityName}ServiceImpl extends ServiceImpl<${entityName}Mapper, $
 
     @Override
     public ResponseResult select${entityName}List() {
-      Page<${entityName}> ${varName}Page = ${varName}Mapper.selectPage(new Page<>(PageUtils.getPageNo(), PageUtils.getPageSize()),null);
+      Page<${entityName}> ${varName}Page = ${varName}Mapper.selectPage(new Page<>(PageUtil.getPageNo(), PageUtil.getPageSize()),null);
          return ResponseResult.success(${varName}Page);
     }
 
 
     @Override
-    public  ResponseResult select${entityName}ById(Integer id) {
+    public ResponseResult select${entityName}ById(${idType} id) {
       ${entityName} ${varName} = ${varName}Mapper.selectById(id);
       return ResponseResult.success(${varName});
     }
