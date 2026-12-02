@@ -1,7 +1,3 @@
-import {createPinia} from "pinia";
-import piniaPluginPersist from 'pinia-plugin-persist'
+import { createPinia } from 'pinia'
 
-const store = createPinia()
-store.use(piniaPluginPersist) // 使用插件
-
-export default store
+export default createPinia()

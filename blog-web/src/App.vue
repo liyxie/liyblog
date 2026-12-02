@@ -12,7 +12,6 @@
   <!-- 顶部公告栏 -->
   <Notice />
   <Loading />
-   <metainfo></metainfo>
   <router-view style="min-height: 80vh" :key="$route.fullPath"/>
 
   <Footer />
@@ -28,25 +27,25 @@ import Login from "@/components/model/Login.vue";
 import Search from "@/components/model/Search.vue";
 import Notice from '@/components/notice/TopNotice.vue'
 
-import { report, getWebSiteInfo, selectUserInfoByToken } from "@/api/index";
+import { report, getWebSiteInfo, getUserInfo } from "@/api/index";
 import { useSiteStore } from "@/store/moudel/site.js";
-import { setToken, getToken } from "@/utils/cookie.js";
+import { getToken } from "@/utils/cookie.js";
 import { useUserStore } from "@/store/moudel/user.js";
 
 const { proxy } = getCurrentInstance();
 const siteStore = useSiteStore();
 const userStore = useUserStore();
 onMounted(() => {
-  let theme = siteStore.getTheme;
-  if (theme == null) {
-    theme = "dark";
-  }
-  console.log("theme", theme);
-  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.theme = siteStore.getTheme;
+  document.addEventListener("copy", handleCopy);
+  document.addEventListener("keydown", handleShortcut);
+});
+onUnmounted(() => {
+  document.removeEventListener("copy", handleCopy);
+  document.removeEventListener("keydown", handleShortcut);
 });
 
-//监听整个页面的 copy 事件
-document.addEventListener("copy", function (e) {
+function handleCopy(e) {
   let clipboardData = e.clipboardData || window.clipboardData;
   if (!clipboardData) return;
   let text = window.getSelection().toString();
@@ -55,48 +54,28 @@ document.addEventListener("copy", function (e) {
     clipboardData.setData("text/plain", text);
     proxy.$modal.msgSuccess("复制成功,转载请务必保留原文链接!");
   }
-});
+}
 
-document.addEventListener("keydown", (event) => {
+function handleShortcut(event) {
   if (event.ctrlKey && event.key === "k") {
     siteStore.setSearchDialogVisible(true);
     event.preventDefault(); // 阻止默认行为
   }
-});
-
-function handleReport() {
-  report().then((res) => {});
-}
-function initWebSiteInfo() {
-  getWebSiteInfo().then((res) => {
-    siteStore.setWebInfo(res.data);
-    siteStore.setSiteAccess(res.extra.siteAccess);
-    siteStore.setVsitorAccess(res.extra.visitorAccess);
-  });
 }
 
-function getUserInfo() {
-  userStore.setLoginFlag(false);
-
-  let flag = window.location.href.indexOf("token") != -1;
-  if (flag) {
-    let token = window.location.href.split("token=")[1];
-    setToken(token);
-  }
-
-  // 从cookie中获取token
-  let token = getToken();
-  if (token != null) {
-    selectUserInfoByToken(token).then((res) => {
-      userStore.setUserInfo(res.data);
-    });
-  }
+async function restoreUser() {
+  const token = getToken();
+  if (!token) return;
+  const { data } = await getUserInfo();
+  if (getToken() === token) userStore.setUserInfo(data);
 }
 
-handleReport();
-initWebSiteInfo();
-getUserInfo();
+async function loadSite() {
+  const { data, extra } = await getWebSiteInfo();
+  siteStore.setWebInfo(data);
+  siteStore.setSiteAccess(extra.siteAccess);
+  siteStore.setVsitorAccess(extra.visitorAccess);
+}
+
+Promise.allSettled([restoreUser(), loadSite(), report()]);
 </script>
-
-<style scoped>
-</style>

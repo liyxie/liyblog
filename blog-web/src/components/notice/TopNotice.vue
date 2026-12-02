@@ -14,7 +14,7 @@
           <svg-icon name="topNotice"></svg-icon>
           公告 :
         </span>
-        <span class="content" v-html="siteStore.getWebInfo.bulletin"></span>
+        <span class="content" v-safe-html="siteStore.getWebInfo.bulletin"></span>
         <span class="closeBtn hand-style " @click="closeMsg">
           关闭 <el-icon><CloseBold /></el-icon> 
         </span>

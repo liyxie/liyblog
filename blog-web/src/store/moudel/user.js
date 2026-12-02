@@ -1,13 +1,12 @@
 import { defineStore } from "pinia";
 
+import { removeToken } from '@/utils/cookie.js'
+
 export const useUserStore = defineStore('user', {
     state: () => ({
         loginFlag: false,
         userInfo: null
     }),
-    persist: {
-        enabled: true, //Store中数据持久化生效
-    },
     getters: {
         getLoginFlag() {
             return this.loginFlag
@@ -17,8 +16,12 @@ export const useUserStore = defineStore('user', {
         },
     },
     actions: {
+        clearSession(promptLogin = false) {
+            removeToken()
+            this.userInfo = null
+            this.loginFlag = promptLogin
+        },
         setLoginFlag(value) {
-            console.log(value)
             this.loginFlag = value
         },
         setUserInfo(value) {

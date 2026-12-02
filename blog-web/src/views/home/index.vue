@@ -1,5 +1,5 @@
 <template>
-  <div class="main-container container" v-sy-loading="fullscreenLoading">
+  <div class="main-container container">
     <div class="main">
 
 
@@ -29,21 +29,21 @@
 
       <!-- 左侧菜单 -->
       <div class="div-menu">
-        <el-menu default-active="0" class="menu-class" @open="handleOpen" @close="handleClose"
-          active-text-color="#ffd04b" @select="handleSelect" :default-openeds="openeds">
+        <el-menu default-active="latest" class="menu-class"
+          active-text-color="#ffd04b" @select="handleSelect">
           <!-- 最新 -->
-          <el-menu-item index="0">
+          <el-menu-item index="latest">
             <el-icon>
               <Timer />
             </el-icon>
-            <span>{{ categoryLocalList[0].name }}</span>
+            <span>最新</span>
           </el-menu-item>
           <!-- 最热 -->
-          <el-menu-item index="1">
+          <el-menu-item index="popular">
             <el-icon>
               <CircleCheck />
             </el-icon>
-            <span>{{ categoryLocalList[1].name }}</span>
+            <span>最热</span>
           </el-menu-item>
           <!-- 分类 -->
           <el-sub-menu index="2">
@@ -53,7 +53,7 @@
               </el-icon>
               <span>分类</span>
             </template>
-            <el-menu-item :index="item.id" v-for="(item, index) in categoryList">
+            <el-menu-item :index="'category:' + item.id" v-for="item in categoryList" :key="item.id">
               <el-icon style="margin-left: 3px">
                 <component :is="item.icon" />
               </el-icon>
@@ -68,7 +68,7 @@
               </el-icon>
               <span>标签</span>
             </template>
-            <el-menu-item :index="item.id" v-for="(item, index) in tagList">
+            <el-menu-item :index="'tag:' + item.id" v-for="item in tagList" :key="item.id">
               <el-icon><icon-menu /></el-icon>
               <span>{{ item.name }}</span>
             </el-menu-item>
@@ -81,33 +81,8 @@
               </el-icon>
               <span>工具</span>
             </template>
-            <menu-list :items="toolList" :isFirst="true"></menu-list>
-          </el-sub-menu>
-
-          <!-- <el-sub-menu index="4">
-            <template #title>
-              <span>工具</span>
-            </template>
             <menu-list :items="toolList"></menu-list>
-
-            <template v-for="(item, index) in toolList">
-              <template v-if="item.type === 2">
-                <el-sub-menu :index="item.id">
-                  <template #title>
-                    <span>{{ item.name }}</span>
-                  </template>
-                  <el-menu-item :index="'4-' + index + index2" v-for="(item2, index2) in item.childToolList">{{item2.name}}</el-menu-item>
-                </el-sub-menu>
-              </template>
-              
-              <template v-else>
-                <el-menu-item :index="item.id">{{item.name}}</el-menu-item>
-              </template>
-              
-            </template>
-
-          </el-sub-menu> -->
-
+          </el-sub-menu>
 
         </el-menu>
       </div>
@@ -153,7 +128,7 @@
           <a class="say-item" @mouseleave="start" @mouseenter="stop" v-for="(item, index) in sayList" :key="index"
             v-show="index == currentIndex">
             <svg-icon name="say"></svg-icon>
-            <span class="say-content" v-html="item.content"> </span>
+            <span class="say-content" v-safe-html="item.content"> </span>
           </a>
         </router-link>
       </div>
@@ -162,7 +137,7 @@
         <!-- 左侧内容 文章-->
         <div style="width: 65%">
           <div class="articleBox" v-if="articleList.length > 0">
-            <el-card class="articleItem box-shadow-top wow pulse" v-for="(item, index) in articleList" :key="index">
+            <el-card class="articleItem box-shadow-top animated pulse" v-for="item in articleList" :key="item.id">
               <div class="articleInfo">
                 <div class="articleInfo-item">
                   <div>
@@ -250,11 +225,10 @@
                 </div>
               </div>
             </el-card>
-            <!-- 分页按钮 -->
-            <div>
-              <sy-pagination :pageNo="pageData.pageNo" :pages="pages" @changePage="handlePage" />
-            </div>
           </div>
+          <p v-if="loading" role="status">正在加载…</p>
+          <el-button v-else-if="failed" @click="loadNext">加载失败，重试</el-button>
+          <sy-pagination v-else-if="articleList.length" :pageNo="page" :pages="pages" @changePage="loadNext" />
           <sy-empty v-else message="很抱歉，暂无文章" />
         </div>
         <!-- 右侧内容 -->
@@ -310,7 +284,7 @@
                 <div class="guanzhu-item qq">
                   <svg-icon name="qq" />
                   <a class="hand-style"
-                    :href="'//wpa.qq.com/msgrd?v=3&amp;uin=' + webInfo.qqNumbe + '&amp;site=qq&amp;menu=yes'"
+                    :href="'//wpa.qq.com/msgrd?v=3&amp;uin=' + webInfo.qqNumber + '&amp;site=qq&amp;menu=yes'"
                     target="_blank">
                     {{ webInfo.qqNumber }}
                   </a>
@@ -390,9 +364,9 @@
 </template>
 
 <script setup name="Home">
-import WOW from "wow.js";
 import "wow.js/css/libs/animate.css";
 import Clipboard from "clipboard";
+import { useArticleList } from "@/composables/useArticleList";
 import { listArticle, featchHomeData, listCategory, listTool } from "@/api";
 import { listSay } from "@/api/say";
 import SiteInfo from "@/components/authorInfo/index.vue";
@@ -406,125 +380,42 @@ const defaultSetting = ref(proxy.$setting);
 const router = useRouter();
 const siteStore = useSiteStore();
 const webInfo = storeToRefs(siteStore).getWebInfo;
-const theme = storeToRefs(siteStore).getTheme;
-const centerDialogVisible = ref(false);
 const drawer = ref(false);
 const videoSrc = ref("http://api.yujn.cn/api/zzxjj.php");
-const pageData = ref({
-  pageNo: 1,
-  pageSize: 10,
-});
 const bannerList = ref([]);
-const categoryLocalList = ref([
-  {
-    id: null,
-    name: "最新",
-    icon: "Notification",
-    desc: "create_time",
-  },
-  {
-    id: null,
-    name: "最热",
-    icon: "HotWater",
-    desc: "quantity",
-  },
-]);
+const { articles: articleList, page, pages, loading, failed, select, loadNext } = useArticleList(listArticle, 10);
 // 工具链接
 const toolList = ref([])
 const categoryList = ref([])
-const articleList = ref([]);
-const pages = ref(0);
 const tagList = ref([]);
 const newArticleList = ref([]);
 const tagStyle = ref(["success", "info", "warning", "danger"]);
 const sayList = ref([]);
 const currentIndex = ref(0);
-const timer = ref();
-const fullscreenLoading = ref(true);
+let timer;
+let disposed = false;
+let wheelReadyAt = 0;
+let weatherScript;
 const swiper = ref();
-const swiperOpen = ref(true);
-// 左侧默认展开子菜单
-// const openeds = ref(['3'])
 
 onBeforeUnmount(() => {
-  clearInterval(timer);
+  disposed = true;
+  stop();
+  weatherScript?.remove();
 });
 
-//点击左侧菜单
-const handleSelect = (key, keyPath) => {
-  console.log(key, keyPath)
-  let i = keyPath[0]
-  if (i === '2') {
-    handleTabClick(key)
-  } else if (i === '3') {
-    handleTag(key)
-  } else if(i === '4'){
-    handTool(keyPath)
+function handleSelect(key) {
+  if (key === "latest" || key === "popular") {
+    select({ orderByDescColumn: key === "popular" ? "quantity" : "create_time" });
+  } else if (key.startsWith("category:")) {
+    select({ categoryId: key.slice("category:".length) });
+  } else if (key.startsWith("tag:")) {
+    select({ tagId: key.slice("tag:".length) });
   }
-  else {
-    handleNew(categoryLocalList.value[+key].desc)
-  }
-}
-function handleOpen(index) {
-
-}
-//重置页面文章信息
-function resetPage() {
-  pageData.value.pageNo = 1;
-  pageData.value.pageSize = 10;
-  delete pageData.value.categoryId;
-  delete pageData.value.orderByDescColumn;
-  delete pageData.value.tagId;
-}
-//点击分类
-function handleTabClick(index) {
-  // console.log(index);
-  let item = categoryList.value[+index];
-  resetPage();
-  pageData.value.categoryId = index;
-  listArticle(pageData.value).then((res) => {
-    articleList.value = res.data.records;
-    pages.value = res.data.pages;
-  });
-}
-//点击tag标签
-function handleTag(index) {
-  let item = tagList.value[+index];
-  resetPage();
-  pageData.value.tagId = index;
-  listArticle(pageData.value).then((res) => {
-    articleList.value = res.data.records;
-    pages.value = res.data.pages;
-  });
-}
-//点击工具链接
-function handTool(keyPath){
-  let tempToolList = toolList.value;
-  console.log(tempToolList)
-  for (let index = 1; index < keyPath.length; index++) {
-    console.log(index)
-    let tool = tempToolList.find(t => t.id === keyPath[index])
-    console.log(tool)
-    if(tool.type === 1){
-      window.open(tool.url)
-    }
-    else{
-      tempToolList = tool.childToolList;
-    }
-  }
-}
-//点击最新推荐
-function handleNew(desc) {
-  resetPage();
-  pageData.value.orderByDescColumn = desc;
-  listArticle(pageData.value).then((res) => {
-    articleList.value = res.data.records;
-    pages.value = res.data.pages;
-  });
 }
 //获取主页数据
 function getHomeData() {
-  featchHomeData().then((res) => {
+  return featchHomeData().then((res) => {
     bannerList.value = res.extra.articles;
     tagList.value = res.extra.tagCloud;
     for (var i = 0; i < tagList.value.length; i++) {
@@ -535,49 +426,24 @@ function getHomeData() {
 }
 //获取所有分类
 function fetchCategoryList() {
-  listCategory().then((res) => {
-    categoryList.value.push(...res.data);
+  return listCategory().then((res) => {
+    categoryList.value = res.data;
   });
-  console.log(categoryList)
 }
 
 //要显示的联系方式
 function isShow(type) {
-  return webInfo.value.showList.indexOf(type) != -1;
+  return webInfo.value?.showList?.includes(type) ?? false;
 }
 
-//获取所有文章
-function getArticleList() {
-  listArticle(pageData.value)
-    .then((res) => {
-      articleList.value.push(...res.data.records);
-      pages.value = res.data.pages;
-    })
-    .finally(() => (fullscreenLoading.value = false));
-}
-
-// 获取工具菜单
 function getToolList() {
-  listTool().then((res) => {
-    toolList.value.push(...res.data);
-  })
-  console.log(toolList)
-}
-
-//随机颜色
-function randomColor() {
-  var letters = "0123456789ABCDEF";
-  var color = "#";
-  do {
-    for (var i = 0; i < 6; i++) {
-      color += letters[Math.floor(Math.random() * 16)];
-    }
-  } while (color === "#FFFFFF" || color === "#000000");
-  return color;
+  return listTool().then(res => { toolList.value = res.data; });
 }
 //切换视频
 function nextVideo() {
-  videoSrc.value = videoSrc.value + "?temps=" + new Date().getTime();
+  const url = new URL(videoSrc.value);
+  url.searchParams.set("temps", Date.now());
+  videoSrc.value = url.href;
 }
 // 自动关闭视频
 function closeVideo(done) {
@@ -588,27 +454,17 @@ function closeVideo(done) {
   //   .catch(() => {
   //   });
   var video = document.getElementById('myVideo');
-  video.pause();
+  video?.pause();
   done();
 }
 //复制
 function copy(value) {
-  const clipboard = new Clipboard(".copyBtn", {
-    text: () => value,
-  });
-  clipboard.on("success", () => {
-    clipboard.destroy();
-  });
-  clipboard.on("error", () => {
-    pro$toast.error("复制失败");
-    clipboard.destroy();
-  });
-}
-// 分页
-function handlePage(val) {
-  fullscreenLoading.value = true;
-  pageData.value.pageNo = val;
-  getArticleList();
+  try {
+    Clipboard.copy(String(value));
+    proxy.$modal.msgSuccess("复制成功");
+  } catch {
+    proxy.$modal.msgError("复制失败");
+  }
 }
 function handleClike(id, path) {
   router.push({
@@ -630,10 +486,10 @@ function insertWeather() {
       key: "632bf35b75f643fda4f7154697df9f47",
     },
   };
-  const script = document.createElement("script");
-  script.src =
+  weatherScript = document.createElement("script");
+  weatherScript.src =
     "https://widget.qweather.net/standard/static/js/he-standard-common.js?v=2.0";
-  document.body.appendChild(script);
+  document.body.appendChild(weatherScript);
 }
 
 //说说列表
@@ -642,73 +498,37 @@ function handleGetSayList() {
     pageNo: 1,
     pageSize: 5,
   };
-  listSay(pageData).then((res) => {
-    sayList.value = res.data.records;
-    for (var i = 0; i < sayList.value.length; i++) {
-      //这里为过滤掉存在视频的说说
-      if (sayList.value[i].content.indexOf("<video") > -1) {
-        sayList.value.splice(i, 1);
-        i = i - 1;
-      }
-    }
+  return listSay(pageData).then(({ data }) => {
+    if (disposed) return;
+    sayList.value = data.records.filter(item => !item.content?.includes("<video"));
     start();
   });
 }
 
 function stop() {
-  clearInterval(timer.value);
+  clearInterval(timer);
 }
 function start() {
-  clearInterval(timer.value);
+  stop();
   if (sayList.value.length > 1) {
-    timer.value = setInterval(() => {
-      currentIndex.value++;
-      if (currentIndex.value > sayList.value.length - 1) {
-        currentIndex.value = 0;
-      }
+    timer = setInterval(() => {
+      currentIndex.value = (currentIndex.value + 1) % sayList.value.length;
     }, 3500);
   }
 }
 
-function goWheel() {
-  if (swiperOpen.value) {
-    if (event.deltaY > 0) {
-      //data中定义one为true 当one为true时执行
-      swiper.value.next(); //以此来控制每次轮播图切换的张数
-    }
-
-    if (event.deltaY < 0) {
-      swiper.value.prev();
-    }
-  }
-
-  swiperOpen.value = false;
-  setTimeout(() => {
-    swiperOpen.value = true;
-  }, 1000);
+function goWheel(event) {
   event.preventDefault();
+  if (!event.deltaY || Date.now() < wheelReadyAt) return;
+  wheelReadyAt = Date.now() + 1000;
+  if (event.deltaY > 0) swiper.value.next();
+  else swiper.value.prev();
 }
-onMounted(() => {
-  const wow = new WOW({
-    boxClass: "wow", // animated element css class (default is wow)
-    animateClass: "animated", // animation css class (default is animated)
-    offset: 0, // distance to the element when triggering the animation (default is 0)
-    mobile: true, // trigger animations on mobile devices (default is true)
-    live: true, // act on asynchronously loaded content (default is true)
-    callback: function (box) {
-      // the callback is fired every time an animation is started
-      // the argument that is passed in is the DOM node being animated
-    },
-    scrollContainer: null, // optional scroll container selector, otherwise use window
-  });
-  wow.init();
 
-  getHomeData();
-  getToolList();
-  getArticleList();
+onMounted(() => {
+  select({ orderByDescColumn: "create_time" });
+  Promise.allSettled([getHomeData(), getToolList(), fetchCategoryList(), handleGetSayList()]);
   insertWeather();
-  fetchCategoryList();
-  handleGetSayList();
 });
 </script>
 

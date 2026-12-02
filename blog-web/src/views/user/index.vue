@@ -1,5 +1,5 @@
 <template>
-  <div class="user-main container">
+  <div v-if="user" class="user-main container">
     <div class="user-warpper">
       <div class="userBox">
         <div class="backgroupImg">
@@ -324,8 +324,11 @@
       </template>
     </el-dialog>
   </div>
+  <div v-else class="container">
+    <el-button @click="userStore.setLoginFlag(true)">登录后查看个人中心</el-button>
+  </div>
 </template>
-   
+
 <script setup>
 import {
   updateUserInfo,
@@ -344,9 +347,9 @@ import { ElMessageBox } from "element-plus";
 const { proxy } = getCurrentInstance();
 const router = useRouter();
 const userStore = useUserStore();
-const user = ref(userStore.getUserInfo);
+const user = computed(() => userStore.getUserInfo);
 const uploadPictureHost = ref(
-  import.meta.env.Vite_APP_BASE_API + "/file/upload"
+  import.meta.env.VITE_APP_BASE_API + "/file/upload"
 );
 const dataList = ref([]);
 const pageData = ref({
@@ -443,17 +446,11 @@ function handleSign() {
   });
 }
 
-//更新store的用户信息
-function updateStoreUser() {
-  userStore.setUserInfo(user);
-}
-
 //修改用户信息
 function doUpdateUserInfo() {
   updateUserInfo(form.value).then((res) => {
-    user.value = form.value;
+    userStore.setUserInfo({ ...user.value, ...form.value });
     proxy.$modal.msgSuccess("修改成功");
-    updateStoreUser();
     editDialogTableVisible.value = false;
   });
 }
@@ -596,7 +593,6 @@ function uploadBjCoverFile(param) {
       updateUserInfo(obj)
         .then((ress) => {
           user.value.bjCover = res.data;
-          updateStoreUser();
           proxy.$modal.msgSuccess("修改成功");
           closeLoading();
         })
@@ -633,9 +629,14 @@ function openLoading() {
 function closeLoading() {
   loading.value = false;
 }
-selectAricleList();
-handleValidateTodayIsSign();
-getCount();
+watch(() => user.value?.id, (id) => {
+  dataList.value = [];
+  if (id) {
+    selectAricleList();
+    handleValidateTodayIsSign();
+    getCount();
+  }
+}, { immediate: true });
 </script>
    
 <style lang='scss' scoped>

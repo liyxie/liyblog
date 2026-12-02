@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import './style.css'
 import 'element-plus/dist/index.css'
+import 'highlight.js/styles/atom-one-dark-reasonable.css'
 import './assets/font/iconfont.css'
 import './assets/font/iconfont.js'
 
@@ -9,21 +10,15 @@ const app = createApp(App)
 
 
 import router from './router'
+import store from './store'
+// 旧版本缓存了整份用户资料，当前会话从后端恢复。
+localStorage.removeItem('user')
+sessionStorage.removeItem('user')
+app.use(store)
 app.use(router)
-
-import store from './store';
-app.use(store);
 
 import SvgIcon from '@/components/SvgIcon.vue'// svg component
 app.component('svg-icon', SvgIcon)
-
-// pinia缓存
-import { createPinia } from 'pinia';
-const pinia = createPinia()
-import piniaPersist from 'pinia-plugin-persistedstate'
-pinia.use(piniaPersist)
-app.use(pinia)
-
 
 //分页
 import pagination from '@/components/pagination/index.vue'
@@ -38,16 +33,8 @@ import plugins from './plugins' // plugins
 app.use(plugins)
 
 
-//代码高亮
-import hljs from 'highlight.js';
-import 'highlight.js/styles/atom-one-dark-reasonable.css' //样式
-//创建v-highlight全局指令
-app.directive('highlight', function (el) {
-  let blocks = el.querySelectorAll('pre code');
-  blocks.forEach((block) => {
-   // hljs.highlightBlock(block)
-  })
-})
+import { safeHtml } from './plugins/safeHtml.js'
+app.directive('safe-html', safeHtml)
 
 //图片预览
 import VueViewer from 'v-viewer'

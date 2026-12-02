@@ -71,7 +71,7 @@ const content = ref("");
 const count = ref(null);
 const timer = ref(null);
 const barrageList = ref([]);
-const user = ref(userStore.getUserInfo);
+const user = computed(() => userStore.getUserInfo);
 
 function addToList() {
   if (count.value) {

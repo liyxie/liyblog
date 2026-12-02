@@ -61,7 +61,6 @@
               style="height: 590px"
               ref="md"
               v-model="article.contentMd"
-              @imgDel="imgDel"
               @imgAdd="imgAdd"
             >
               <template #left-toolbar-after>
@@ -263,10 +262,6 @@ function imgAdd(pos, $file) {
     .catch((err) => {
       console.log(err);
     });
-}
-//删除图片
-function imgDel(filename) {
-  delBatchFile(filename[0].split(img)[1]);
 }
 
 //提交

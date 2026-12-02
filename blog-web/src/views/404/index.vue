@@ -9,7 +9,7 @@
             {{ countdown }} 秒后自动回到首页。
         </p>
         <div align="center">
-            <a class="btn-back" href="/">返回首页</a>
+            <router-link class="btn-back" to="/">返回首页</router-link>
         </div>
         <img src="./images/astronaut.svg" class="astronaut">
         <img src="./images/spaceship.svg" class="spaceship">
@@ -17,19 +17,23 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
+const router = useRouter();
 const countdown = ref(5);
+let timer;
 
-setInterval(() => {
-  if (countdown.value > 0) {
+onMounted(() => {
+  timer = setInterval(() => {
     countdown.value--;
-  } else {
-    // 倒计时结束，跳转到首页
-    window.location.href = '/';
-  }
-}, 1000);
-
+    if (countdown.value === 0) {
+      clearInterval(timer);
+      router.replace('/');
+    }
+  }, 1000);
+});
+onUnmounted(() => clearInterval(timer));
 </script>
 
 

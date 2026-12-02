@@ -59,7 +59,7 @@
             </a>
           </div>
 
-          <div class="menus-item" v-if="!isLogin">
+          <div class="menus-item" v-if="!userStore.getUserInfo">
             <a @click="openLogin"><el-icon><User /></el-icon>登录 </a>
           </div>
           <div v-else>
@@ -82,12 +82,10 @@
 
 <script setup name='SideNavBar'>
 import { logout } from "@/api";
-import { removeToken, getToken } from "@/utils/cookie";
 import { useSiteStore } from "@/store/moudel/site.js";
 import { useUserStore } from "@/store/moudel/user.js";
 
 const router = useRouter();
-const route = useRoute();
 const siteStore = useSiteStore();
 const userStore = useUserStore();
 const { proxy } = getCurrentInstance();
@@ -112,20 +110,12 @@ function close() {
 function openLogin() {
   userStore.setLoginFlag(true);
 }
-function handleLogout() {
-  //如果在个人中心则跳回上一页
-  if (route.path === "/user") {
-    router.go(-1);
-  }
-  logout()
-    .then((res) => {
-      removeToken();
-      location.reload();
-      proxy.$modal.msgSuccess("注销成功");
-    })
-    .catch((err) => {
-      console.log(err);
-    });
+async function handleLogout() {
+  await logout();
+  userStore.clearSession();
+  close();
+  await router.replace("/");
+  proxy.$modal.msgSuccess("注销成功");
 }
 </script>
 

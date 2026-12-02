@@ -95,7 +95,7 @@ const siteStore = useSiteStore();
 const webInfo = storeToRefs(siteStore).getWebInfo;
 
 function isShow(type) {
-  return webInfo.value.showList.indexOf(type) != -1;
+  return webInfo.value.showList?.includes(type) ?? false;
 }
 function handleClike(val) {
   window.location.href = val;

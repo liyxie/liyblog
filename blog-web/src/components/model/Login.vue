@@ -445,7 +445,6 @@ function handleGetWecahtLoginCode() {
           userStore.setUserInfo(res.data);
           close();
           proxy.$modal.msgSuccess("登录成功");
-          window.location.reload();
         });
       } else {
         // 倒计时结束，处理逻辑
@@ -457,7 +456,7 @@ function handleGetWecahtLoginCode() {
 }
 
 function isShow(type) {
-  return webInfo.value.loginTypeList.indexOf(type) != -1;
+  return webInfo.value.loginTypeList?.includes(type) ?? false;
 }
 //Enter事件
 function handkeyEnter(event) {
@@ -474,7 +473,6 @@ function login() {
         setToken(res.data.token);
         userStore.setUserInfo(res.data);
         close();
-        location.reload();
       });
     } else {
       console.log("error submit!!");

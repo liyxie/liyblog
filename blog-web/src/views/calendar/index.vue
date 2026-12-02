@@ -71,7 +71,7 @@
               保存
             </el-button>
             <el-button 
-              v-if="!isNewEvent" 
+              v-if="!isNewEvent && selectedEvent.deletable === '1'"
               type="danger" 
               @click="deleteEvent"
               :loading="deleteLoading"
@@ -90,7 +90,7 @@
       </div>
       <div v-else class="no-event-selected">
         <el-empty description="选择或创建一个事件" class="empty">
-          <el-button type="primary" @click="createNewEvent">创建新事件</el-button>
+          <el-button type="primary" @click="createNewEvent()">创建新事件</el-button>
         </el-empty>
         
         <!-- 快捷键帮助 -->
@@ -126,25 +126,30 @@
       </div>
       
       <vue-cal
-        ref="vuecal"
         v-bind="calendarConfig"
         locale="zh-cn"
         :events="events"
         @event-click="handleEventClick"
+        @event-dblclick="handleEventClick"
         @cell-dblclick="handleCellDblclick"
-        @event-drag-drop="handleEventDragDrop"
-        @event-duration-change="handleEventDurationChange"
-        @ready="onCalendarReady"
-      />
+        @event-create="handleDragCreate"
+        @event-drop="updateEventTime"
+        @event-resize-end="updateEventTime"
+      >
+        <template #event="{ event }">
+          <div class="vuecal__event-title">{{ event.title }}</div>
+          <div class="vuecal__event-time">{{ formatTime(event.start) }} – {{ formatTime(event.end) }}</div>
+          <div class="vuecal__event-content">{{ event.content }}</div>
+        </template>
+      </vue-cal>
     </div>
 
   </div>
 </template>
 
 <script setup name="Calendar">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import { useSiteStore } from "@/store/moudel/site.js"
-import { VueCal, useLocale } from 'vue-cal'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { VueCal } from 'vue-cal'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   getUserCalendarList, 
@@ -156,13 +161,7 @@ import {
 // 引入样式文件
 import './index.scss' 
 
-// 预加载中文
-import zhCn from '/node_modules/vue-cal/dist/i18n/zh-cn.js'
-useLocale(zhCn)
 import 'vue-cal/style'
-// 获取存储的主题
-const siteStore = useSiteStore()
-const vuecal = ref(null)
 const eventFormRef = ref(null)
 
 // 事件列表
@@ -199,32 +198,14 @@ const formRules = {
 }
 
 // Vue Cal配置
-const calendarConfig = computed(() => ({
-  // 是否隐藏周末
-  hideWeekends: false,
-  // 是否显示当前时间点
-  time: true,
-  // 是否显示月周数
-  weekNumbers: true,
-  // 显示时间视图选择范围
+const calendarConfig = {
   views: ['year', 'month', 'week', 'day'],
-  // 默认显示日历视图
   view: 'week',
-  // 主题
-  // dark: siteStore.isDark,
-  // 启用拖动创建事件
-  dragToCreateEvent: true,
-  // 启用事件拖动
-  editable: true,
-  // 启用事件调整大小
-  resizable: true,
-  // 拖动创建阈值
-  dragToCreateThreshold: 20,
-  // 时间格式 (使用 twelveHour: false 表示 24 小时制)
-  twelveHour: false,
-  // 不分割天数
-  splitDays: []
-}))
+  weekNumbers: true,
+  eventsOnMonthView: true,
+  editableEvents: { drag: true, resize: true, create: true, delete: false },
+  eventCreateMinDrag: 20
+}
 
 // 组件挂载后加载数据
 onMounted(() => {
@@ -265,11 +246,11 @@ const loadCalendarEvents = async () => {
       // 转换数据格式以适配Vue Cal
       events.value = response.data.map(item => ({
         id: item.id,
-        start: item.start,
-        end: item.end,
+        start: parseLocalDate(item.start),
+        end: parseLocalDate(item.end),
         title: item.title,
         content: item.content || '',
-        bgcolor: item.bgcolor || '#1976D2',
+        backgroundColor: item.bgcolor || '#1976D2',
         draggable: item.draggable === '1',
         resizable: item.resizable === '1',
         deletable: item.deletable === '1',
@@ -294,15 +275,12 @@ const loadCalendarEvents = async () => {
 }
 
 // 创建新事件
-const createNewEvent = () => {
-  const now = new Date()
-  const startTime = formatDateTime(now)
-  const endTime = formatDateTime(new Date(now.getTime() + 60 * 60 * 1000)) // 1小时后
+const createNewEvent = (start = new Date(), end = new Date(start.getTime() + 60 * 60 * 1000)) => {
 
   selectedEvent.value = {
     title: '',
-    start: startTime,
-    end: endTime,
+    start: formatDateTime(start),
+    end: formatDateTime(end),
     content: '',
     bgcolor: generateRandomColor(),
     allDay: '0',
@@ -321,98 +299,61 @@ const createNewEvent = () => {
   })
 }
 
-// 事件点击处理
-const handleEventClick = (event, e) => {
-  // 从events数组中找到完整的事件数据
-  const fullEvent = events.value.find(item => item.id === event.id)
-  if (fullEvent) {
-    selectedEvent.value = {
-      id: fullEvent.id,
-      title: fullEvent.title,
-      start: fullEvent.start,
-      end: fullEvent.end,
-      content: fullEvent.content,
-      bgcolor: fullEvent.bgcolor,
-      allDay: fullEvent.allDay ? '1' : '0',
-      draggable: '1',
-      resizable: '1',
-      deletable: '1'
-    }
-    isNewEvent.value = false
-  }
-}
-
-// 双击日历单元格创建事件
-const handleCellDblclick = (date, e) => {
-  const startTime = formatDateTime(new Date(date))
-  const endTime = formatDateTime(new Date(date.getTime() + 60 * 60 * 1000))
-  
+function handleEventClick({ e, event }) {
+  e.stopPropagation()
   selectedEvent.value = {
-    title: '',
-    start: startTime,
-    end: endTime,
-    content: '',
-    bgcolor: '#1976D2',
-    allDay: '0',
-    draggable: '1',
-    resizable: '1',
-    deletable: '1'
+    id: event.id,
+    title: event.title,
+    start: formatDateTime(event.start),
+    end: formatDateTime(event.end),
+    content: event.content,
+    bgcolor: event.backgroundColor,
+    allDay: event.allDay ? '1' : '0',
+    draggable: event.draggable ? '1' : '0',
+    resizable: event.resizable ? '1' : '0',
+    deletable: event.deletable ? '1' : '0'
   }
-  isNewEvent.value = true
+  isNewEvent.value = false
 }
 
-// 事件拖拽处理
-const handleEventDragDrop = async (event, e) => {
+function handleCellDblclick({ cursor, cell }) {
+  createNewEvent(cursor.date ?? cell.start)
+}
+
+function handleDragCreate({ event, resolve }) {
+  resolve(false)
+  createNewEvent(event.start, event.end)
+}
+
+async function updateEventTime({ event, external }) {
+  if (external || saveLoading.value || !event.id || event.start >= event.end) return false
+  const times = { start: formatDateTime(event.start), end: formatDateTime(event.end) }
+  saveLoading.value = true
   try {
-    const updateData = {
-      id: event.id,
-      start: parseVueCalDate(event.start),
-      end: parseVueCalDate(event.end),
-      title: event.title,
-      content: event.content || '',
-      bgcolor: event.bgcolor || '#1976D2',
-      allDay: event.allDay ? '1' : '0'
-    }
-
-    const response = await updateCalendar(updateData)
-    if (response.code === 200) {
-      ElMessage.success({
-        message: '事件移动成功！',
-        type: 'success',
-        duration: 1500
-      })
-      await loadCalendarEvents()
-    } else {
-      ElMessage.error(response.message || '更新失败')
-      // 恢复原始位置
-      await loadCalendarEvents()
-    }
-  } catch (error) {
-    console.error('拖拽更新事件失败:', error)
-    ElMessage.error('更新事件失败，已恢复原位置')
-    // 恢复原始位置
-    await loadCalendarEvents()
+    await updateCalendar({ id: event.id, ...times })
+    if (event.id === selectedEvent.value?.id) Object.assign(selectedEvent.value, times)
+    ElMessage.success('事件时间已更新')
+    return true
+  } catch {
+    ElMessage.error('更新时间失败，已恢复原位置')
+    return false
+  } finally {
+    saveLoading.value = false
   }
-}
-
-// 事件持续时间改变处理（调整大小）
-const handleEventDurationChange = async (event, e) => {
-  await handleEventDragDrop(event, e)
 }
 
 // 保存事件
 const saveEvent = async () => {
-  if (!eventFormRef.value) return
+  if (!eventFormRef.value || saveLoading.value || deleteLoading.value) return
+  saveLoading.value = true
   
   try {
-    const valid = await eventFormRef.value.validate()
+    const valid = await eventFormRef.value.validate().catch(() => false)
     if (!valid) return
 
-    saveLoading.value = true
-
     // 验证时间
-    const startDate = new Date(selectedEvent.value.start)
-    const endDate = new Date(selectedEvent.value.end)
+    const startDate = parseLocalDate(selectedEvent.value.start)
+    const endDate = parseLocalDate(selectedEvent.value.end)
     
     if (startDate >= endDate) {
       ElMessage.error('结束时间必须晚于开始时间')
@@ -443,9 +384,9 @@ const saveEvent = async () => {
       content: selectedEvent.value.content?.trim() || '',
       bgcolor: selectedEvent.value.bgcolor || '#1976D2',
       allDay: selectedEvent.value.allDay,
-      draggable: '1',
-      resizable: '1',
-      deletable: '1'
+      draggable: selectedEvent.value.draggable,
+      resizable: selectedEvent.value.resizable,
+      deletable: selectedEvent.value.deletable
     }
 
     let response
@@ -541,46 +482,19 @@ const cancelEdit = () => {
   isNewEvent.value = false
 }
 
-// 日历准备就绪回调
-const onCalendarReady = () => {
-  console.log('Vue Cal 已准备就绪')
+// 接口与日期选择器都使用没有时区后缀的本地日期时间，保留用户选中的时分。
+function parseLocalDate(value) {
+  return value instanceof Date ? value : new Date(value.replace(' ', 'T'))
 }
-
-// 格式化日期时间
-const formatDateTime = (date) => {
-  const d = new Date(date)
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const hours = String(d.getHours()).padStart(2, '0')
-  const minutes = String(d.getMinutes()).padStart(2, '0')
-  const seconds = String(d.getSeconds()).padStart(2, '0')
-  
-  return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+function pad(value) {
+  return String(value).padStart(2, '0')
 }
-
-// 解析Vue Cal的日期格式
-const parseVueCalDate = (vueCalDate) => {
-  if (!vueCalDate) return null
-  // Vue Cal可能传递Date对象或字符串
-  if (vueCalDate instanceof Date) {
-    return formatDateTime(vueCalDate)
-  }
-  // 如果是字符串格式的日期
-  return formatDateTime(new Date(vueCalDate))
+function formatTime(date) {
+  return pad(date.getHours()) + ':' + pad(date.getMinutes())
 }
-
-// 防抖函数用于搜索
-const debounce = (func, wait) => {
-  let timeout
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout)
-      func(...args)
-    }
-    clearTimeout(timeout)
-    timeout = setTimeout(later, wait)
-  }
+function formatDateTime(date) {
+  const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
+  return day + ' ' + formatTime(date) + ':' + pad(date.getSeconds())
 }
 
 // 生成随机颜色

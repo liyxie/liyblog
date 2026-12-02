@@ -17,10 +17,10 @@
         <div class="search-article" :key="refKey">
           <div class="item box-shadow-top" v-for="(item, index) in list" :key="index">
             <router-link :to="'/article/' + item.id">
-              <span class="xiahuaxian article-title" v-html="item.title"></span>
+              <span class="xiahuaxian article-title" v-safe-html="item.title"></span>
             </router-link>
             <div class="summary">
-              <el-text line-clamp="2" v-html="item.summary" />
+              <el-text line-clamp="2" v-safe-html="item.summary" />
             </div>
           </div>
           <!-- 分页按钮 -->

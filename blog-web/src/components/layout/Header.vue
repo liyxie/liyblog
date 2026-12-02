@@ -111,24 +111,9 @@
         </li> -->
         <li :class="path === '/link' ? 'active' : ''">
           <span>
-            <!-- <router-link :to="'/link'" class="hand-style">
-              <svg-icon name="friendLink"></svg-icon> 有用外链
-            </router-link> -->
-            <menu-list :items="toolList"></menu-list>
-            <!-- <el-menu default-active="0" class="menu-class" @open="handleOpen" @close="handleClose"
-              active-text-color="#ffd04b" @select="handleSelect" :default-openeds="openeds">
-              <el-sub-menu index="0">
-                <template #title>
-                  <el-icon>
-                    <Coin />
-                  </el-icon>
-                  <span>有用外链</span>
-                </template>
-
-
-              </el-sub-menu>
-
-            </el-menu> -->
+            <router-link to="/link" class="hand-style">
+              <svg-icon name="friendLink"></svg-icon> 友情链接
+            </router-link>
           </span>
         </li>
         <li :class="path === '/about' ? 'active' : ''">
@@ -267,11 +252,9 @@
   </header>
 </template>
 <script setup name="Header">
-import { removeToken } from "@/utils/cookie.js";
 import { logout } from "@/api";
 import { useSiteStore } from "@/store/moudel/site.js";
 import { useUserStore } from "@/store/moudel/user.js";
-import MenuList from "@/components/comment/MenuList.vue";
 import { storeToRefs } from "pinia";
 
 const { proxy } = getCurrentInstance();
@@ -294,25 +277,13 @@ const noticeList = ref(["系统通知", "评论", "私信"]);
 const adminUrl = ref(import.meta.env.VITE_APP_ADMIN_API);
 // 青龙面板url
 const qingLongUrl = ref("https://ql.liy1900.top")
-const userInfo = ref(userStore.getUserInfo);
-
-//控制登录框显示的方法
-const userInfoTemp = computed({
-  get() {
-    userInfo.value = userStore.getUserInfo;
-    return userStore.getUserInfo;
-  },
-  set(value) {
-    userInfo.value = value;
-    userStore.setUserInfo(value);
-  },
-});
+const userInfoTemp = computed(() => userStore.getUserInfo);
 
 watch(windowWidth, (newX) => {
   isMobile.value = newX < 1119;
   showSearch.value = newX < 1500;
   showUser.value = newX > 1350;
-});
+}, { immediate: true });
 
 // 监听路由变化
 watch(
@@ -320,22 +291,20 @@ watch(
   (newPath, oldPath) => {
     path.value = newPath;
   },
-  { immediate: false }
+  { immediate: true }
 );
 
+function updateWidth() {
+  windowWidth.value = window.innerWidth;
+}
 onMounted(() => {
-  isMobile.value = window.innerWidth < 1119;
-  showSearch.value = window.innerWidth < 1500;
+  window.addEventListener("resize", updateWidth);
+  window.addEventListener("scroll", scrollFn);
 });
-
-window.addEventListener(
-  "resize",
-  () => {
-    windowWidth.value = window.innerWidth; // 宽
-  },
-  true
-);
-window.addEventListener("scroll", scrollFn, false);
+onUnmounted(() => {
+  window.removeEventListener("resize", updateWidth);
+  window.removeEventListener("scroll", scrollFn);
+});
 
 //打开搜索框
 function handleOpenSearchDialog() {
@@ -380,25 +349,11 @@ function validata(index) {
 
 //滚动
 function scrollFn() {
-  // 页面滚动距顶部距离
-  let scrollTop =
-    window.pageYOffset ||
-    document.documentElement.scrollTop ||
-    document.body.scrollTop;
-  let scroll = scrollTop - this.i;
-  this.i = scrollTop;
-
-  // 鼠标向上滚动
-  // if (scroll < 0) {
-  //   headerClass = "header slideDown";
-  // } else {
-  //   headerClass = "header slideUp";
-  // }
   let page = document.body.scrollHeight;
   let client = document.documentElement.clientHeight;
   let comend = page - client;
   let scrTop = document.documentElement.scrollTop;
-  widthPre.value = Math.round((scrTop / comend) * 10000) / 100;
+  widthPre.value = comend > 0 ? Math.round((scrTop / comend) * 10000) / 100 : 0;
 }
 
 //登录
@@ -407,20 +362,10 @@ function handleLogin() {
 }
 
 //退出
-function handleLogout() {
-  logout()
-    .then((res) => {
-      removeToken();
-      location.reload();
-      userStore.setUserInfo(null);
-    })
-    .catch((err) => {
-      console.log(err);
-    });
-  //如果在个人中心则跳回上一页
-  if (path.value === "/user") {
-    router.push({ path: "/" });
-  }
+async function handleLogout() {
+  await logout();
+  userStore.clearSession();
+  await router.replace("/");
 }
 
 //打开登录框

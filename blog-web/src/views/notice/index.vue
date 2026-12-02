@@ -1,14 +1,14 @@
 <template>
-  <div class="sysnotice container" v-sy-loading="loading">
+  <div class="sysnotice container">
     <div class="notice-container">
       <div class="rigth-toolbar">
         <div class="rigth-top">
           <div class="top-title"> 消息中心 </div>
 
           <el-tabs
-            v-model="activeName"
+            v-model="pageData.type"
             class="demo-tabs"
-            @tab-click="handleTabClick"
+            @tab-change="handleTabChange"
           >
             <el-tab-pane
               v-for="(item, index) in leftIems"
@@ -27,7 +27,7 @@
           </el-tabs>
         </div>
 
-        <div v-if="noticeList.length" class="box" :key="refreshkey">
+        <div v-if="noticeList.length" class="box" >
           <div class="item-top">
             <div class="item-count">共{{ noticeList.length }}条内容</div>
             <span class="clearAllBtn hand-style" @click="clearMessage(null)">
@@ -37,8 +37,8 @@
           <div>
             <div
               class="rigth-bottom"
-              v-for="(item, index) in noticeList"
-              :key="index"
+              v-for="item in noticeList"
+              :key="item.id"
             >
               <div class="user-info">
                 <img
@@ -85,7 +85,7 @@
                 </span>
                 <span
                   class="clearBtn hand-style"
-                  @click="clearMessage(item.id, index)"
+                  @click="clearMessage(item.id)"
                 >
                   <el-icon><Delete /></el-icon>
                 </span>
@@ -94,7 +94,7 @@
                 <div
                   class="imContentItem"
                   v-if="item.noticeType <= 1"
-                  v-html="item.content"
+                  v-safe-html="item.content"
                 ></div>
 
                 <div v-if="item.noticeType == 2">关注了你</div>
@@ -117,15 +117,11 @@
               </div>
             </div>
           </div>
-          <!-- 分页按钮 -->
-          <sy-pagination
-            :pageNo="pageData.pageNo"
-            :pages="pages"
-            @changePage="handlePage"
-          />
         </div>
-
-        <div class="empty-box" v-else>
+        <p v-if="loading" role="status">正在加载…</p>
+        <el-button v-else-if="failed" @click="loadNext">加载失败，重试</el-button>
+        <sy-pagination v-else-if="noticeList.length" :pageNo="pageData.pageNo" :pages="pages" @changePage="loadNext" />
+        <div v-else class="empty-box">
           <sy-empty message="暂未新通知哦" />
         </div>
       </div>
@@ -141,13 +137,6 @@ import { ElMessageBox } from "element-plus";
 const { proxy } = getCurrentInstance();
 const siteStore = useSiteStore();
 const route = useRoute();
-const pageData = ref({
-  pageNo: 1,
-  pageSize: 10,
-  type: route.query.type ? route.query.type : 0,
-});
-const pages = ref(0);
-const refreshkey = ref(0);
 const leftIems = ref([
   {
     name: "系统通知",
@@ -170,25 +159,26 @@ const leftIems = ref([
     icon: "Star",
   },
 ]);
-const title = ref("系统");
+const initialType = leftIems.value.findIndex((_, index) => String(index) === route.query.type);
+const pageData = ref({ pageNo: 0, pageSize: 10, type: Math.max(initialType, 0) });
 const noticeList = ref([]);
-const leftIemRef = ref();
-const activeName = ref(route.query.type ? Number(route.query.type) : 0);
-const loading = ref(true);
+const pages = ref(0);
+const loading = ref(false);
+const failed = ref(false);
+let revision = 0;
 
-//分页
-function handlePage(val) {
-  pageData.value.pageNo = val;
-  getList();
-}
-function handleTabClick(tab, event) {
-  pageData.value.type = tab.index;
-  pageData.value.pageNo = 1;
+function handleTabChange() {
+  revision++;
+  pageData.value.pageNo = 0;
+  pages.value = 0;
   noticeList.value = [];
-  getList();
+  loading.value = false;
+  loadNext();
 }
 //删除消息
-function clearMessage(id, index) {
+function clearMessage(id) {
+  const type = pageData.value.type;
+  const current = revision;
   ElMessageBox.confirm("此操作将永久删除消息, 是否继续?", "提示", {
     confirmButtonText: "确定",
     cancelButtonText: "取消",
@@ -197,15 +187,11 @@ function clearMessage(id, index) {
     .then(() => {
       let params = {
         id: id,
-        type: pageData.value.type,
+        type,
       };
       deleteMessage(params)
         .then((res) => {
-          if (index != null) {
-            noticeList.value.splice(index, 1);
-          } else {
-            noticeList.value = [];
-          }
+          if (current === revision) handleTabChange();
           proxy.$modal.msgSuccess("删除成功");
         })
         .catch((err) => {});
@@ -214,29 +200,31 @@ function clearMessage(id, index) {
       proxy.$modal.msg("Delete canceled");
     });
 }
-function handleArticleClick(id) {
-  router.push({ path: "articleInfo", query: { articleId: id } });
-}
-//截取地址
 function splitIpAddress(address) {
-  return address.split("|")[1];
+  return address?.split("|")[1] || "未知";
 }
 
-function getList() {
+async function loadNext() {
+  if (loading.value || (pageData.value.pageNo && pageData.value.pageNo >= pages.value)) return;
+  const current = revision;
+  const pageNo = pageData.value.pageNo + 1;
   loading.value = true;
-  getMessageNotice(pageData.value)
-    .then((res) => {
-      noticeList.value.push(...res.data.records);
-      pages.value = res.data.pages;
-      loading.value = false;
-    })
-    .catch((err) => {
-      loading.value = false;
-    });
+  failed.value = false;
+  try {
+    const { data } = await getMessageNotice({ ...pageData.value, pageNo });
+    if (current !== revision) return;
+    noticeList.value.push(...data.records);
+    pages.value = data.pages;
+    pageData.value.pageNo = pageNo;
+  } catch {
+    if (current === revision) failed.value = true;
+  } finally {
+    if (current === revision) loading.value = false;
+  }
 }
 
-title.value = leftIems.value[pageData.value.type].name;
-getList();
+onMounted(loadNext);
+onBeforeUnmount(() => { revision++; });
 </script>
 
 <style lang='scss' scoped>

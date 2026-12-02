@@ -1,5 +1,14 @@
 import { defineStore } from "pinia";
 
+function readTheme() {
+    try {
+        const theme = JSON.parse(localStorage.getItem('site'))?.theme
+        return theme === 'light' ? 'light' : 'dark'
+    } catch {
+        return 'dark'
+    }
+}
+
 export const useSiteStore = defineStore('site', {
     state: () => ({
         webInfo: {
@@ -12,11 +21,8 @@ export const useSiteStore = defineStore('site', {
         navBarDislogVisible: false,
         isCommentVisible: false,
         // 主题,默认深色
-        theme: "dark",
+        theme: readTheme(),
     }),
-    persist: {
-        enabled: true, //Store中数据持久化生效
-    },
     getters: {
         getSiteAccess() {
             return this.siteAccess
@@ -67,10 +73,11 @@ export const useSiteStore = defineStore('site', {
             this.isCommentVisible = value
         },
         toggleTheme() {
-            this.theme = this.theme === 'dark' ? 'light' : 'dark'
+            this.setTheme(this.theme === 'dark' ? 'light' : 'dark')
         },
         setTheme(value) {
             this.theme = value
+            localStorage.setItem('site', JSON.stringify({ theme: value }))
         }
     },
 })

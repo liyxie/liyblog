@@ -99,7 +99,7 @@ const right = ref("-80px");
 const percentage = ref(0);
 const showPercentage = ref(true);
 const style = ref(
-  sessionStorage.getItem("theme") ? "" : "transform: translateX(-30px)"
+  siteStore.isDark ? "" : "transform: translateX(-30px)"
 );
 const defaultSetting = ref(proxy.$setting);
 const activeName = ref("first");
@@ -107,6 +107,7 @@ const activeName = ref("first");
 onMounted(() => {
   window.addEventListener("scroll", toTop, true);
 });
+onUnmounted(() => window.removeEventListener("scroll", toTop, true));
 
 // 切换主题色
 function chageTheme() {

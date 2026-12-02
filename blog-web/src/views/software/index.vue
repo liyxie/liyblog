@@ -18,7 +18,7 @@
           <div class="right">
             <div>
               <h2 class="title">{{ item.name }}</h2>
-              <span class="desc" v-html="item.info"> </span>
+              <span class="desc" v-safe-html="item.info"> </span>
             </div>
 
             <div class="btn">
