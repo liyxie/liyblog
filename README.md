@@ -1,77 +1,70 @@
-## 博客介绍
+# Liy Blog
 
+Liy Blog 包含一个 Vue 3 博客前台、一个 TypeScript 管理后台和一个 Spring Boot 服务。前台提供文章、分类、标签、评论、聊天室和个人日历；后台负责内容审核、站点配置、资源、缓存监控和定时任务。
 
+## 本地运行
 
-## 目录结构
+后端需要 JDK 17 或更高版本、Maven、现有 MySQL 业务库和 Redis。仓库当前没有可从零初始化业务数据的 SQL 脚本。首次联调请使用自己的开发库副本，确认其中已有用户、角色菜单、网站和文件存储配置。后端会从现有任务表装载 Quartz 任务。
 
-前端项目blog-web为前台，blog-admin为后台。
+在仓库根目录执行下列命令。PowerShell 示例中的环境变量请替换为本机值，凭据可以通过 IDE 的运行环境设置。
 
-后端项目位于blog下。
-
-SQL文件位于根目录下的 blog.sql
-
-可直接导入该项目于本地，修改后端配置文件中的数据库等连接信息，项目中使用到的关于七牛云功能和第三方授权登录等需要自行开通。
-
-当你克隆项目到本地后可使用账号：admin，密码：123456 进行登录
-
-本地访问接口文档地址：http://127.0.0.1:8800/shiyi/doc.html
-
-**ps：请先运行后端项目，再启动前端项目，前端项目配置由后端动态加载。** 
-
+```powershell
+cd blog
+$env:SPRING_PROFILES_ACTIVE = "dev"
+$env:SPRING_DATASOURCE_URL = "jdbc:mysql://127.0.0.1:3306/liy?serverTimezone=Asia/Shanghai"
+$env:SPRING_DATASOURCE_USERNAME = "你的开发库用户"
+$env:SPRING_DATASOURCE_PASSWORD = "你的开发库密码"
+$env:SPRING_DATA_REDIS_HOST = "127.0.0.1"
+$env:SPRING_DATA_REDIS_PORT = "6379"
+mvn clean package
+java -jar liy-server/target/liy-blog.jar
 ```
-blog
-├── shiyi-admin    --  后台管理系统的controller模块
-├── shiyi-common        --  通用模块
-├── shiyi-generate        --  代码生成模块
-├── shiyi-quartz        --  定时任务模块
-├── shiyi-server        --  博客启动类模块
-├── shiyi-web           --  门户接口模块
 
+Redis 设置了密码时，同时设置 `SPRING_DATA_REDIS_PASSWORD`。开发环境配置见 `blog/liy-common/src/main/resources/application-dev.yml`。HTTP 默认监听 8800，应用路径为 `/liy`，聊天服务单独监听 8801。日志写入启动目录下的 `logs/`。接口文档在 `/liy/doc.html`；使用开发配置访问时可设置 `KNIFE4J_USERNAME`、`KNIFE4J_PASSWORD`。Druid 监控对应 `/liy/druid/` 及 `DRUID_LOGIN_USERNAME`、`DRUID_LOGIN_PASSWORD`。
+
+两个前端分别在各自目录创建 `.env.development.local`。下面的 HTTP 配置让 Vite 把本地 `/api` 请求转发到后端 `/liy`，避免误连历史部署。用户前台还需设置 WebSocket 地址。
+
+```dotenv
+VITE_APP_BASE_API=/api
+VITE_APP_API_URL=http://127.0.0.1:8800/liy
+# blog-web 使用
+VITE_APP_WEBSOCKET_API=ws://127.0.0.1:8801/webSocket
 ```
-## 项目特点
 
-- 后台参考"vue-element-template"设计，侧边栏，历史标签，面包屑自动生成。
-- 采用Markdown编辑器，写法简单。
-- 评论支持表情输入回复等
-- 前后端分离部署，适应当前潮流。
-- 接入第三方登录，减少注册成本。
-- 留言采用弹幕墙，更加炫酷。
-- 支持代码高亮和复制，图片预览，深色模式等功能，提升用户体验。
-- 搜索文章支持高亮分词，响应速度快。
-- 新增文章目录、推荐文章等功能，优化用户体验。
-- 新增aop注解实现日志管理
-- 支持动态权限修改，采用RBAC模型，前端菜单和后台权限实时更新。
-- 后台管理支持修改背景图片，博客配置等信息，操作简单，支持上传相册。
-- 代码支持多种搜索模式（Elasticsearch或MYSQL），可支持配置。
-- 代码支持多种文件上传模式（七牛云oss或本地上传），可支持配置。
-- 代码遵循阿里巴巴开发规范，利于开发者学习。
-- 使用netty+websocket技术实现博客群聊和单聊功能
+| 应用 | 工作目录 | 安装 | 启动 | 默认地址 |
+| --- | --- | --- | --- | --- |
+| 管理后台 | `blog-admin` | `pnpm install --frozen-lockfile` | `pnpm dev` | http://localhost:3000 |
+| 用户前台 | `blog-web` | `npm ci` | `npm run dev` | http://localhost:8000 |
 
-## 技术介绍
+本轮验证环境为 Node.js 22、pnpm 10.20、npm 10、Maven 3.8.1 和 JDK 21；Java 编译目标为 17。管理后台登录使用现有库中的账号和图形验证码。OAuth 登录需在相应平台登记回调地址，并配置对应的 `GITEE_*`、`GITHUB_*`、`QQ_*` 或 `WEIBO_*` 环境变量。
 
-**前端：** vue3.0 +  pinia + vue-router + axios + element-plus + echarts
+## 构建与验证
 
-**后端：** SpringBoot + nginx + docker + sa-token + Swagger2 + MyBatisPlus + Mysql + Redis + elasticsearch 
+| 工作目录 | 命令 | 结果 |
+| --- | --- | --- |
+| `blog` | `mvn clean package "-DskipTests=false"` | 运行回归测试，并生成 `liy-server/target/liy-blog.jar` |
+| `blog-admin` | `pnpm typecheck`、`pnpm test`、`pnpm build` | TypeScript 检查、交互逻辑测试和静态产物 `dist/` |
+| `blog-web` | `npm test`、`npm run build` | 分页与会话回归测试和静态产物 `dist/` |
 
-**其他：** 接入QQ、微博、码云、微信公众号等第三方登录，接入七牛云对象存储
+Maven 普通打包默认跳过测试。父 POM 负责 Java 版本、测试依赖和资源复制，只有 `liy-server` 生成可直接启动的 Spring Boot JAR。前端生产构建使用各自的 `.env.production` 和本地覆盖文件。用户前台使用 History 路由，部署时将页面请求回退到前台的 `index.html`。管理后台使用 Hash 路由。HTTP API 与静态文件使用独立转发规则。HTTPS 页面经支持 Upgrade 的反向代理连接 `wss://` 聊天地址。
 
-## 运行环境
+**升级已有生产部署时**，将自己的 `application-prod.yml` 放在 Java 进程工作目录下的 `config/` 中，并设置 `SPRING_PROFILES_ACTIVE=prod`。Spring Boot 启动时从该目录读取配置。生产配置文件已从 Maven 资源复制中排除，替换旧 JAR 前请先准备好外部配置。
 
+## 模块与接口
 
+| 路径 | 职责 |
+| --- | --- |
+| `blog/liy-server` | Spring Boot 启动入口 `com.liy.Application`，启动 Netty 与心跳 |
+| `blog/liy-common` | 实体与 DTO、共享服务、MyBatis Mapper、认证、存储策略和 DataEvent 事件 |
+| `blog/liy-web` | 门户 API、文章与用户业务、聊天和 WebSocket 握手 |
+| `blog/liy-admin` | 管理 API、系统配置和生成器使用的 Beetl 模板 |
+| `blog/liy-generate` | 读取当前业务库表元数据，预览并下载源码 ZIP |
+| `blog/liy-quartz` | Quartz 任务管理、调度与执行日志 |
+| `blog-admin/src` | TypeScript API、Pinia、动态路由、管理页面 |
+| `blog-web/src` | JavaScript API、会话、按需加载的页面与共享分页逻辑 |
 
-## 开发环境
+HTTP 接口通常返回 `ResponseResult`，业务成功码为 `200`。生成器下载成功时返回 ZIP 字节流。管理端从 localStorage 的 `accessToken` 读取凭据，用户端从 `token` Cookie 读取，两端都通过 `Authorization` 请求头调用后端。聊天在已登录的 HTTP 会话中申请 30 秒、单次使用的票据，再建立 WebSocket 连接。聊天消息的发送和撤回走 HTTP，提交成功后才推送。
 
-|            开发工具            |           说明            |
-| ----------------------------- | ------------------------- |
-| IDEA2023                      | Java开发工具IDE            |
-| VSCode                        | Vue开发工具IDE             |
-| Navicat                       | MySQL远程连接工具          |
-| Another Redis Desktop Manager | Redis远程连接工具          |
-| Xshell                    | Linux远程连接和文件上传工具 |
+当前仓库实现了 MySQL 文章搜索。本地、七牛、阿里云和腾讯云存储通过策略选择。本地上传优先使用后台配置的目录，缺省读取 `file.upload-folder`。媒体域名、对象存储桶和对应凭据需与选定策略一致。
 
-|    开发环境    |  版本  |
-| ------------- | ----- |
-| JDK           | 1.8   |
-| MySQL         | 8.0 |
-| Redis         | 6.0.5 |
-| Elasticsearch | 7.9.2 |
+本轮改动的兼容性说明与联调步骤见[维护记录](note/maintenance.md)。

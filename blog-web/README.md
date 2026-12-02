@@ -1,30 +1,9 @@
+# 用户前台
 
+在本目录用 `npm ci` 安装依赖，`npm run dev` 启动开发服务，`npm test` 运行回归用例，`npm run build` 输出 `dist/`。HTTP 代理和聊天室地址请按[根目录运行说明](../README.md)设置。
 
-2025.03.26
-## 切换主题色，
-先通过 `./style` 中的  `html[data-theme='dark']` 和 `html.dark ` 配置好相应的浅色和深色
-再通过 var() 引用
-例如要设置某段文字的主题色
-// style.css
-.root {
-    --text-color: #fff
-}
-html[data-theme='dark'] {
-    --text-color: #f5f5f5
-}
-// index.vue
-<text class="myText"> 123 </text>
-<style lang="scss">
-    .myText{
-        color: var(--text-color);
-    }
-</style>
+## 修改页面
 
+路由在 `src/router/index.js` 按需加载页面。首页、分类和标签通过 `src/composables/useArticleList.js` 管理当前页、请求失败重试和筛选切换。个人资料由 Pinia 在当前会话内保存，刷新页面后通过后端恢复。展示来自文章、评论或聊天的 HTML 时使用 `v-safe-html`。
 
-# Vue 3 + Vite
-
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
-
-## Recommended IDE Setup
-
-- [VS Code](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur) + [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin).
+深浅色样式集中在 `src/style.css`。组件可使用 `var(--text-color)` 等已有 CSS 变量；切换主题时同步更新根元素的 `data-theme` 与站点的主题偏好。
