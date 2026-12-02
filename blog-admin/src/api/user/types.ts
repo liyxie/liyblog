@@ -2,14 +2,14 @@
  * 登录用户信息
  */
 export interface UserInfo {
-  userId?: number;
+  id?: string;
   username?: string;
   nickname?: string;
   avatar?: string;
   roles: string[];
   perms: string[];
-  roleId: null;
-  intro: null;
+  roleId: number | null;
+  intro: string | null;
 }
 
 /**

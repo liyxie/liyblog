@@ -1,61 +1,35 @@
 import router from "@/router";
 import { useUserStore, usePermissionStore } from "@/store";
 import NProgress from "@/utils/nprogress";
-import { RouteRecordRaw } from "vue-router";
 
 export function setupPermission() {
-  // 白名单路由
-  const whiteList = ["/login"];
+  let pending: { token: string; load: Promise<void> } | undefined;
 
-  router.beforeEach(async (to, from, next) => {
+  router.beforeEach(async (to) => {
     NProgress.start();
-    const hasToken = localStorage.getItem("accessToken");
-    if (hasToken) {
-      if (to.path === "/login") {
-        // 如果已登录，跳转首页
-        next({ path: "/" });
-        NProgress.done();
-      } else {
-        const userStore = useUserStore();
-        const hasRoles = userStore.user.roleId;
-        if (hasRoles) {
-          // 未匹配到任何路由，跳转404
-          if (to.matched.length === 0) {
-            from.name ? next({ name: from.name }) : next("/404");
-          } else {
-            next();
-          }
-        } else {
-          const permissionStore = usePermissionStore();
-          try {
-            const { roles } = await userStore.getUserInfo();
-            const accessRoutes = await permissionStore.generateRoutes(roles);
-            accessRoutes.forEach((route: RouteRecordRaw) => {
-              router.addRoute(route);
-            });
-            next({ ...to, replace: true });
-          } catch (error) {
-            // 移除 token 并跳转登录页
-            await userStore.resetToken();
-            //next(`/login?redirect=${to.path}`);
-            next(`/login`);
-            NProgress.done();
-          }
-        }
-      }
-    } else {
-      // 未登录可以访问白名单页面
-      if (whiteList.indexOf(to.path) !== -1) {
-        next();
-      } else {
-        //next(`/login?redirect=${to.path}`);
-        next(`/login`);
-        NProgress.done();
-      }
-    }
-  });
+    const token = localStorage.getItem("accessToken");
+    const login = { path: "/login", query: { redirect: to.fullPath }, replace: true };
+    if (!token) return to.path === "/login" || login;
+    if (to.path === "/login") return "/";
 
-  router.afterEach(() => {
-    NProgress.done();
+    const permissions = usePermissionStore();
+    if (!pending && permissions.loadedToken === token) return to.matched.length > 0 || "/404";
+
+    const user = useUserStore();
+    if (pending?.token !== token) {
+      const load = user.getUserInfo(token).then(() => permissions.loadRoutes(token));
+      pending = { token, load };
+    }
+    try {
+      await pending.load;
+    } catch {
+      if (localStorage.getItem("accessToken") === token) user.resetToken();
+      return localStorage.getItem("accessToken") ? to.fullPath : login;
+    } finally {
+      if (pending?.token === token) pending = undefined;
+    }
+    return { path: to.path, query: to.query, hash: to.hash, replace: true };
   });
+  router.afterEach(() => NProgress.done());
+  router.onError(() => NProgress.done());
 }

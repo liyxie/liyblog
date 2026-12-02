@@ -164,7 +164,7 @@
         >
           <el-form-item>
             <div class="editor-container" style="width: 100%">
-              <mavon-editor
+              <MarkdownEditor
                 placeholder="开始编辑...."
                 :subfield="false"
                 style="height: 500px"
@@ -285,8 +285,9 @@
 </template>
 
 <script setup lang="ts">
+import MarkdownEditor from "@/components/MarkdownEditor";
 import { getSystemConfig, updateSystemConfig } from "@/api/systemConfig";
-import { getDataByDictType } from "@/api/dict";
+import { getDataByDictType, type DictOption } from "@/api/dict";
 
 defineOptions({
   name: "SystemConfig",
@@ -310,9 +311,9 @@ const txAreaDictList = ref([
   { name: "成都" },
   { name: "重庆" },
 ]);
-const yesNoDictList = ref([]);
-const openDictList = ref([]);
-const searchModelDictList = ref([]);
+const yesNoDictList = ref<DictOption[]>([]);
+const openDictList = ref<DictOption[]>([]);
+const searchModelDictList = ref<DictOption[]>([]);
 const openDictDefaultValue = ref(null);
 const rules = ref({
   qiNiuPictureBaseUrl: [

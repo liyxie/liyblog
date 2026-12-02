@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import { getSayPage, deleteSay, addSay, updateSay } from "@/api/say";
-import { upload } from "@/api/file";
+import { uploadFile } from "@/api/file";
 import { Editor, Toolbar } from "@wangeditor/editor-for-vue";
 import { SayForm, SayPageVO } from "@/api/say/types";
 
@@ -38,9 +39,9 @@ const rules = reactive({
 
 const tabelData = ref<SayPageVO[]>();
 
-const files = ref();
 const mode = ref("default");
 const editorRef = shallowRef();
+onBeforeUnmount(() => editorRef.value?.destroy());
 const toolbarConfig = ref({});
 const editorConfig = ref({
   placeholder: "请输入内容...",
@@ -66,29 +67,15 @@ const editorConfig = ref({
 });
 
 //编辑器上传图片
-function contentUpload(file: any, insertFn: any) {
-  files.value = file;
-  // FormData 对象
-  var formData = new FormData();
-  // 文件对象
-  formData.append("multipartFile", files.value);
-  upload(formData).then((res: any) => {
-    insertFn(res.data, "", res.data);
-    loading.value = false;
-  });
+async function contentUpload(file: File, insertFn: (src: string, alt: string, href: string) => void) {
+  const { data } = await uploadFile(file);
+  insertFn(data, "", data);
 }
 
 //编辑器上传视频
-function uploadVideo(file: any, insertFn: any) {
-  files.value = file;
-  //FormData 对象
-  var formData = new FormData();
-  // 文件对象
-  formData.append("multipartFile", files.value);
-  upload(formData).then((res: any) => {
-    insertFn(res.data, "");
-    loading.value = false;
-  });
+async function uploadVideo(file: File, insertFn: (src: string, poster: string) => void) {
+  const { data } = await uploadFile(file);
+  insertFn(data, "");
 }
 
 //创建富文本编辑框
@@ -173,32 +160,16 @@ function resetForm() {
 }
 
 /** 删除 */
-function handleDelete(id: any) {
-  const formIds = ref<any>([]);
-  if (id) {
-    formIds.value.push(id);
-  }
-  if (ids.value.length) {
-    formIds.value = ids.value;
-  }
-  if (!formIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteSay(formIds.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        handleQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(id?: number) {
+  const targets = await confirmDelete(ids.value, id);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteSay(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      handleQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 onMounted(() => {
@@ -220,7 +191,7 @@ onMounted(() => {
         <el-button
           type="danger"
           :disabled="ids.length === 0"
-          @click="handleDelete"
+          @click="handleDelete()"
           v-hasPerm="['system:say:delete']"
           ><i-ep-delete />批量删除</el-button
         >

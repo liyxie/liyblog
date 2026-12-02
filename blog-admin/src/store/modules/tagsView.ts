@@ -119,47 +119,24 @@ export const useTagsViewStore = defineStore("tagsView", () => {
     });
   }
 
-  function delLeftViews(view: TagView) {
-    return new Promise((resolve) => {
-      const currIndex = visitedViews.value.findIndex(
-        (v) => v.path === view.path
+  function closeSideViews(view: TagView, side: "left" | "right") {
+    const selected = visitedViews.value.findIndex((item) => item.path === view.path);
+    if (selected !== -1) {
+      visitedViews.value = visitedViews.value.filter((item, index) =>
+        item.affix || (side === "left" ? index >= selected : index <= selected)
       );
-      if (currIndex === -1) {
-        return;
-      }
-      visitedViews.value = visitedViews.value.filter((item, index) => {
-        if (index >= currIndex || item?.affix) {
-          return true;
-        }
-
-        const cacheIndex = cachedViews.value.indexOf(item.name);
-        if (cacheIndex > -1) {
-          cachedViews.value.splice(cacheIndex, 1);
-        }
-        return false;
-      });
-      resolve({
-        visitedViews: [...visitedViews.value],
-      });
-    });
+      const remaining = new Set(visitedViews.value.map((item) => item.name));
+      cachedViews.value = cachedViews.value.filter((name) => remaining.has(name));
+    }
+    return Promise.resolve({ visitedViews: [...visitedViews.value] });
   }
+
+  function delLeftViews(view: TagView) {
+    return closeSideViews(view, "left");
+  }
+
   function delRightViews(view: TagView) {
-    return new Promise((resolve) => {
-      const currIndex = visitedViews.value.findIndex(
-        (v) => v.path === view.path
-      );
-      if (currIndex === -1) {
-        return;
-      }
-      visitedViews.value = visitedViews.value.filter((item, index) => {
-        if (index <= currIndex || item?.affix) {
-          return true;
-        }
-      });
-      resolve({
-        visitedViews: [...visitedViews.value],
-      });
-    });
+    return closeSideViews(view, "right");
   }
 
   function delAllViews() {

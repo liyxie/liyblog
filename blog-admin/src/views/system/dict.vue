@@ -1,14 +1,14 @@
 <!--字典类型-->
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import {
   getDictTypePage,
-  getDictTypeForm,
   addDictType,
   updateDictType,
   deleteDictTypes,
 } from "@/api/dict";
 
-const dictItme = defineAsyncComponent(() => import("./dict-item.vue"));
+const DictItem = defineAsyncComponent(() => import("./dict-item.vue"));
 
 defineOptions({
   name: "DictType",
@@ -23,7 +23,7 @@ const ids = ref<number[]>([]);
 const total = ref(0);
 
 const queryParams = reactive<any>({
-  pageNum: 1,
+  pageNo: 1,
   pageSize: 10,
 });
 
@@ -61,7 +61,7 @@ function handleQuery() {
  */
 function resetQuery() {
   queryFormRef.value.resetFields();
-  queryParams.pageNum = 1;
+  queryParams.pageNo = 1;
   handleQuery();
 }
 
@@ -89,7 +89,7 @@ function openDialog(dicType?: number) {
 function handleSubmit() {
   dataFormRef.value.validate((isValid: boolean) => {
     if (isValid) {
-      loading.value = false;
+      loading.value = true;
       const dictTypeId = formData.id;
       if (dictTypeId) {
         updateDictType(formData)
@@ -128,28 +128,12 @@ function resetForm() {
 }
 
 /** 删除字典类型 */
-function handleDelete(id?: number) {
-  const dictypeIds = ref<any>([]);
-  if (id) {
-    dictypeIds.value.push(id);
-  }
-  if (ids.value.length) {
-    dictypeIds.value = ids.value;
-  }
-  if (!dictypeIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    deleteDictTypes(dictypeIds.value).then(() => {
-      ElMessage.success("删除成功");
-      resetQuery();
-    });
+async function handleDelete(id?: number) {
+  const targets = await confirmDelete(ids.value, id);
+  if (!targets.length) return;
+  deleteDictTypes(targets).then(() => {
+    ElMessage.success("删除成功");
+    resetQuery();
   });
 }
 
@@ -158,7 +142,7 @@ const dictDataDialog = reactive({
   visible: false,
 });
 
-const selectedDictType = reactive({ dictId: null, typeName: "" }); // 当前选中的字典类型
+const selectedDictType = reactive<{ dictId?: number; typeName: string }>({ typeName: "" }); // 当前选中的字典类型
 
 /** 打开字典数据弹窗 */
 function openDictDialog(row: any) {
@@ -343,9 +327,10 @@ onMounted(() => {
       width="1200px"
       @close="closeDictDialog"
     >
-      <dictItme
-        v-model:dictId="selectedDictType.dictId"
-        v-model:typeName="selectedDictType.typeName"
+      <DictItem
+        v-if="selectedDictType.dictId !== undefined"
+        :dict-id="selectedDictType.dictId"
+        :type-name="selectedDictType.typeName"
       />
     </el-dialog>
   </div>

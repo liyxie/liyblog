@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import { getResourcePage, deleteResource } from "@/api/resource";
 import { ResourcePageVO } from "@/api/resource/types";
 
@@ -43,31 +44,16 @@ function handleSelectionChange(selection: any) {
   ids.value = selection.map((item: any) => item.id);
 }
 
-function handleDelete(id?: number) {
-  const formIds = ref<any>([]);
-  if (id) {
-    formIds.value.push(id);
-  }
-  if (ids.value.length) {
-    formIds.value = ids.value;
-  }
-  if (!formIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteResource(formIds.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        resetQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(id?: number) {
+  const targets = await confirmDelete(ids.value, id);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteResource(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      resetQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 onMounted(() => {

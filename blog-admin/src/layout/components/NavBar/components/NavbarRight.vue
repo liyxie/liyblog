@@ -28,7 +28,7 @@
     <el-dropdown class="setting-item" trigger="click">
       <div class="flex-center h100% p10px">
         <img
-          :src="userStore.user.avatar + '?imageView2/1/w/80/h/80'"
+          v-if="userStore.user.avatar" :src="userStore.user.avatar" alt=""
           class="rounded-full mr-10px w24px w24px"
         />
         <span>{{ userStore.user.username }}</span>
@@ -90,7 +90,6 @@
 <script setup lang="ts">
 import {
   useAppStore,
-  useTagsViewStore,
   useUserStore,
   useSettingsStore,
 } from "@/store";
@@ -101,7 +100,6 @@ import { updateUserPassword } from "@/api/user";
 import MenuSearch from "@/components/MenuSearch/index.vue";
 
 const appStore = useAppStore();
-const tagsViewStore = useTagsViewStore();
 const userStore = useUserStore();
 const settingStore = useSettingsStore();
 
@@ -168,14 +166,7 @@ function logout() {
     type: "warning",
     lockScroll: false,
   }).then(() => {
-    userStore
-      .logout()
-      .then(() => {
-        tagsViewStore.delAllViews();
-      })
-      .then(() => {
-        router.push(`/login`);
-      });
+    return userStore.logout().then(() => router.replace("/login"));
   });
 }
 

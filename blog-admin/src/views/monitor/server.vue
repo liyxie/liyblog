@@ -341,7 +341,30 @@ defineOptions({
 });
 
 const loading = ref(false);
-const server = ref({});
+type MemoryStats = { total: number; used: number; free: number; usage: number };
+interface ServerStats {
+  cpu?: { cpuNum: number; used: number; sys: number; free: number };
+  mem?: MemoryStats;
+  jvm?: MemoryStats & {
+    name: string;
+    version: string;
+    startTime: string;
+    runTime: string;
+    home: string;
+  };
+  sys?: { computerName: string; osName: string; computerIp: string; osArch: string; userDir: string };
+  sysFiles?: {
+    dirName: string;
+    sysTypeName: string;
+    typeName: string;
+    total: string;
+    free: string;
+    used: string;
+    usage: number;
+  }[];
+}
+
+const server = ref<ServerStats>({});
 
 /** 查询服务器信息 */
 function getList() {

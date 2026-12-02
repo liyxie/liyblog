@@ -1,8 +1,8 @@
 <!-- 字典数据 -->
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import {
   getDictDataPage,
-  getDictFormData,
   addDict,
   updateDict,
   deleteDict,
@@ -13,24 +13,11 @@ defineOptions({
   inheritAttrs: false,
 });
 
-const props = defineProps({
-  dictId: {
-    type: Number,
-    default: () => {
-      return "";
-    },
-  },
-  typeName: {
-    type: String,
-    default: () => {
-      return "";
-    },
-  },
-});
+const props = defineProps<{ dictId: number; typeName: string }>();
 
 watch(
   () => props.dictId,
-  (newVal: Number) => {
+  (newVal) => {
     queryParams.dictId = newVal;
     formData.dictId = newVal;
     resetQuery();
@@ -53,7 +40,7 @@ const ids = ref<number[]>([]);
 const total = ref(0);
 
 const queryParams = reactive<any>({
-  pageNum: 1,
+  pageNo: 1,
   pageSize: 10,
   dictId: props.dictId,
 });
@@ -98,7 +85,7 @@ function handleQuery() {
  * 重置查询
  */
 function resetQuery() {
-  queryParams.pageNum = 1;
+  queryParams.pageNo = 1;
   handleQuery();
 }
 
@@ -132,7 +119,7 @@ function openDialog(dictData?: any) {
 function handleSubmit() {
   dataFormRef.value.validate((isValid: boolean) => {
     if (isValid) {
-      loading.value = false;
+      loading.value = true;
       const dictId = formData.id;
       if (dictId) {
         updateDict(formData)
@@ -173,34 +160,18 @@ function resetForm() {
   formData.id = undefined;
   formData.status = 1;
   formData.sort = 1;
-  formData.typeCode = props.dictId;
+  formData.dictId = props.dictId;
 }
 
 /**
  * 删除字典
  */
-function handleDelete(id?: number) {
-  const dictypeIds = ref<any>([]);
-  if (id) {
-    dictypeIds.value.push(id);
-  }
-  if (ids.value.length) {
-    dictypeIds.value = ids.value;
-  }
-  if (!dictypeIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    deleteDict(dictypeIds.value).then(() => {
-      ElMessage.success("删除成功");
-      resetQuery();
-    });
+async function handleDelete(id?: number) {
+  const targets = await confirmDelete(ids.value, id);
+  if (!targets.length) return;
+  deleteDict(targets).then(() => {
+    ElMessage.success("删除成功");
+    resetQuery();
   });
 }
 

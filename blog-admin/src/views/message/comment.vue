@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import { getCommentPage, deleteComment } from "@/api/message/comment";
 
 defineOptions({
@@ -43,32 +44,16 @@ function handleSelectionChange(selection: any) {
 }
 
 /** 删除标签 */
-function handleDelete(commentId: any) {
-  const commentIds = ref<any>([]);
-  if (commentId) {
-    commentIds.value.push(commentId);
-  }
-  if (ids.value.length) {
-    commentIds.value = ids.value;
-  }
-  if (!commentIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteComment(commentIds.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        handleQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(commentId?: number) {
+  const targets = await confirmDelete(ids.value, commentId);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteComment(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      handleQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 onMounted(() => {

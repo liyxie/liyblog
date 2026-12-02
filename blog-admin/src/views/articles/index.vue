@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MarkdownEditor from "@/components/MarkdownEditor";
+import { confirmDelete } from "@/utils/confirmDelete";
 import { getTagPage } from "@/api/tag";
 import { getCategoryPage } from "@/api/category";
 
@@ -75,8 +77,8 @@ const isOriginalList = ref(["转载", "原创"]);
 const yesOrNoDefaultValue = ref();
 const yesOrNoList = ref<any>([]);
 const visible = ref(false);
-const categoryName = ref();
-const tagName = ref();
+const categoryName = ref("");
+const tagName = ref("");
 const categoryList = ref<any>([]);
 const tagList = ref<any>([]);
 const mdRef = ref();
@@ -180,31 +182,16 @@ function resetForm() {
 }
 
 /** 删除 */
-function handleDelete(id?: number) {
-  const formIds = ref<any>([]);
-  if (id) {
-    formIds.value.push(id);
-  }
-  if (ids.value.length) {
-    formIds.value = ids.value;
-  }
-  if (!formIds.value) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteArticle(formIds.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        resetQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(id?: number) {
+  const targets = await confirmDelete(ids.value, id);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteArticle(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      resetQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 //置顶标签
@@ -231,7 +218,7 @@ function uploadSectionFile(param: any) {
   files.value = param.file;
   var form = new FormData();
   form.append("multipartFile", files.value);
-  upload(form)
+  return upload(form)
     .then((res) => {
       formData.avatar = res.data;
     })
@@ -247,7 +234,7 @@ function uploadVideo(param: any) {
   var formData = new FormData();
   // 文件对象
   formData.append("multipartFile", files.value);
-  upload(formData)
+  return upload(formData)
     .then((res) => {
       const $vm = mdRef.value;
       // 将文件名与文件路径插入当前光标位置，这是mavon-editor 内置的方法
@@ -315,7 +302,7 @@ function addCategory(item: any) {
 //保存分类
 function saveCategory() {
   if (categoryName.value.trim() !== "") {
-    formData.categoryName = categoryName;
+    formData.categoryName = categoryName.value.trim();
   }
 }
 
@@ -338,7 +325,7 @@ function addTag(item: any) {
 function saveTag() {
   if (tagName.value.trim() !== "") {
     addTag({
-      name: tagName.value,
+      name: tagName.value.trim(),
     });
     tagName.value = "";
   }
@@ -726,9 +713,9 @@ onMounted(() => {
         </el-row>
 
         <el-row style="margin-top: 20px">
-          <el-col :spam="24">
+          <el-col :span="24">
             <el-form-item label="内容" prop="contentMd">
-              <mavon-editor placeholder="输入文章内容..." style="height: 500px; width: 100%" ref="mdRef"
+              <MarkdownEditor placeholder="输入文章内容..." style="height: 500px; width: 100%" ref="mdRef"
                 v-model="formData.contentMd" @img-del="imgDel" @img-add="imgAdd" codeStyle="dark" :ishljs="true"
                 toolbarsBackground="#3d3c3c">
                 <template #left-toolbar-after>
@@ -754,7 +741,7 @@ onMounted(() => {
                     </template>
                   </el-dropdown>
                 </template>
-              </mavon-editor>
+              </MarkdownEditor>
             </el-form-item>
           </el-col>
         </el-row>

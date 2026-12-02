@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import {
   getCategoryPage,
   updateCategory,
@@ -131,31 +132,16 @@ function resetForm() {
 }
 
 /** 删除分类 */
-function handleDelete(categoryId?: number) {
-  const categoryIds = ref<any>([]);
-  if (categoryId) {
-    categoryIds.value.push(categoryId);
-  }
-  if (ids.value.length) {
-    categoryIds.value = ids.value;
-  }
-  if (!categoryIds.value) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteCategory(categoryIds.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        resetQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(categoryId?: number) {
+  const targets = await confirmDelete(ids.value, categoryId);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteCategory(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      resetQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 const handleChange = (value: any) => {

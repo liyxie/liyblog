@@ -23,7 +23,7 @@ export interface SayPageVO {
   /**
    * 是否公开
    */
-  isPublic?: Number;
+  isPublic?: number;
  
 }
 
@@ -46,6 +46,6 @@ export interface SayForm {
     /**
      * 是否公开
      */
-    isPublic?: Number;
+    isPublic?: number;
 }
 

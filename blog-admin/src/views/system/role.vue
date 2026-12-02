@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import {
   getRolePage,
   updateRole,
@@ -136,31 +137,16 @@ function resetForm() {
 }
 
 /** 删除角色 */
-function handleDelete(roleId?: number) {
-  const roleIds = ref<any>([]);
-  if (roleId) {
-    roleIds.value.push(roleId);
-  }
-  if (ids.value.length) {
-    roleIds.value = ids.value;
-  }
-  if (!roleIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteRoles(roleIds.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        resetQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(roleId?: number) {
+  const targets = await confirmDelete(ids.value, roleId);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteRoles(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      resetQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 /** 打开分配菜单弹窗 */

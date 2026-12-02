@@ -114,7 +114,7 @@ import { useSettingsStore, useUserStore } from "@/store";
 import { getCaptchaApi } from "@/api/auth";
 import { LoginData } from "@/api/auth/types";
 import { Sunny, Moon } from "@element-plus/icons-vue";
-import { LocationQuery, LocationQueryValue, useRoute } from "vue-router";
+import { useRoute } from "vue-router";
 import router from "@/router";
 import defaultSettings from "@/settings";
 import { ThemeEnum } from "@/enums/ThemeEnum";
@@ -193,19 +193,11 @@ function handleLogin() {
       userStore
         .login(loginData.value)
         .then(() => {
-          const query: LocationQuery = route.query;
-          const redirect = (query.redirect as LocationQueryValue) ?? "/";
-          const otherQueryParams = Object.keys(query).reduce(
-            (acc: any, cur: string) => {
-              if (cur !== "redirect") {
-                acc[cur] = query[cur];
-              }
-              return acc;
-            },
-            {}
-          );
-
-          router.push({ path: redirect, query: otherQueryParams });
+          const redirect = route.query.redirect;
+          const target = typeof redirect === "string" && redirect.startsWith("/") && !redirect.startsWith("//")
+            ? redirect
+            : "/";
+          return router.replace(target);
         })
         .catch(() => {
           getCaptcha();

@@ -19,7 +19,7 @@
                   :show-file-list="false"
                   :action="uploadPictureHost"
                   :before-upload="uploadBefore"
-                  :http-request="uploadSectionFile"
+                  :http-request="(request) => uploadSettingImage(request.file, 'logo')"
                 >
                   <img
                     style="width: 100px; height: 100px"
@@ -38,7 +38,7 @@
                   :show-file-list="false"
                   :action="uploadPictureHost"
                   :before-upload="uploadBefore"
-                  :http-request="handleUploadTourist"
+                  :http-request="(request) => uploadSettingImage(request.file, 'touristAvatar')"
                 >
                   <img
                     style="width: 100px; height: 100px"
@@ -141,7 +141,7 @@
               :show-file-list="false"
               :action="uploadPictureHost"
               :before-upload="uploadBefore"
-              :http-request="handleUploadAuthor"
+              :http-request="(request) => uploadSettingImage(request.file, 'authorAvatar')"
             >
               <img
                 style="width: 100px; height: 100px"
@@ -220,7 +220,7 @@
                   :show-file-list="false"
                   :action="uploadPictureHost"
                   :before-upload="uploadBefore"
-                  :http-request="handleUploadAliPay"
+                  :http-request="(request) => uploadSettingImage(request.file, 'aliPay')"
                 >
                   <img
                     style="width: 100px; height: 100px"
@@ -242,7 +242,7 @@
                   :show-file-list="false"
                   :action="uploadPictureHost"
                   :before-upload="uploadBefore"
-                  :http-request="handleUploadWxPay"
+                  :http-request="(request) => uploadSettingImage(request.file, 'weixinPay')"
                 >
                   <img
                     style="width: 100px; height: 100px"
@@ -434,18 +434,19 @@
 
 <script setup lang="ts">
 import { getWebConfig, updateWebConfig } from "@/api/webConfig";
-import { getDataByDictType } from "@/api/dict";
-import { upload } from "@/api/file";
+import { getDataByDictType, type DictOption } from "@/api/dict";
+import { uploadFile } from "@/api/file";
 import { Editor, Toolbar } from "@wangeditor/editor-for-vue";
 
 defineOptions({
-  name: "FriendLink",
+  name: "WebConfig",
   inheritAttrs: false,
 });
 
 const loading = ref(false);
 
 const editorRef = shallowRef();
+onBeforeUnmount(() => editorRef.value?.destroy());
 const toolbarConfig = ref({});
 const editorConfig = ref({
   placeholder: "请输入内容...",
@@ -470,16 +471,16 @@ const editorConfig = ref({
   },
 });
 const mode = ref("default");
-const loginTypeLists = ref<any>([]);
-const showList = ref([]);
+const loginTypeLists = ref<string[]>([]);
+const showList = ref<string[]>([]);
 const formData = reactive<any>({});
 const systemConfig = ref({});
 const uploadPictureHost = ref(
   import.meta.env.VITE_APP_API_URL + "/file/upload"
 );
-const openDictList = ref([]);
-const loginDictList = ref([]);
-const files = ref();
+const openDictList = ref<DictOption[]>([]);
+const loginDictList = ref<DictOption[]>([]);
+
 const rules = ref({
   qqNumber: [{ pattern: /[1-9]([0-9]{5,11})/, message: "请输入正确的QQ号码" }],
   qqGroup: [{ pattern: /-?[1-9]\d*/, message: "请输入正确的QQ群" }],
@@ -504,29 +505,15 @@ const rules = ref({
 });
 
 //编辑器上传视频
-function uploadVideo(file: any, insertFn: any) {
-  files.value = file;
-  //FormData 对象
-  var formData = new FormData();
-  // 文件对象
-  formData.append("multipartFile", files.value);
-  upload(formData).then((res: any) => {
-    insertFn(res.data, "");
-    loading.value = false;
-  });
+async function uploadVideo(file: File, insertFn: (src: string, poster: string) => void) {
+  const { data } = await uploadFile(file);
+  insertFn(data, "");
 }
 
 //编辑器上传图片
-function contentUpload(file: any, insertFn: any) {
-  files.value = file;
-  // FormData 对象
-  var formData = new FormData();
-  // 文件对象
-  formData.append("multipartFile", files.value);
-  upload(formData).then((res: any) => {
-    insertFn(res.data, "", res.data);
-    loading.value = false;
-  });
+async function contentUpload(file: File, insertFn: (src: string, alt: string, href: string) => void) {
+  const { data } = await uploadFile(file);
+  insertFn(data, "", data);
 }
 //创建富文本编辑框
 function onCreated(editor: any) {
@@ -549,88 +536,28 @@ function handleClick(tab: any, event: any) {}
 function getWebConfigFun() {
   getWebConfig().then((response) => {
     let data = response.data;
-    let showListObj = data.showList.split(",");
-    let logins = data.loginTypeList.split(",");
-    loginTypeLists.value = logins;
-    showList.value = showListObj;
+    showList.value = (data.showList ?? "").split(",").filter(Boolean);
+    loginTypeLists.value = (data.loginTypeList ?? "").split(",").filter(Boolean);
     Object.assign(formData, data);
   });
 }
-//上传微信收款码
-function handleUploadWxPay(file: any) {
-  let fromData = initFromData(file);
-  upload(fromData).then((res: any) => {
-    formData.weixinPay = res.data;
+async function uploadSettingImage(file: File, field: string) {
+  try {
+    const { data } = await uploadFile(file);
+    formData[field] = data;
+  } finally {
     loading.value = false;
-  });
+  }
 }
-//上传支付宝收款码
-function handleUploadAliPay(file: any) {
-  let fromData = initFromData(file);
-  upload(fromData).then((res: any) => {
-    formData.aliPay = res.data;
-    loading.value = false;
-  });
-}
-// 上传文件
-function uploadSectionFile(file: any) {
-  let fromData = initFromData(file);
-  upload(fromData).then((res: any) => {
-    formData.logo = res.data;
-    loading.value = false;
-  });
-}
-//上传游客头像
-function handleUploadTourist(file: any) {
-  let fromData = initFromData(file);
-  upload(fromData).then((res: any) => {
-    formData.touristAvatar = res.data;
-    loading.value = false;
-  });
-}
-//上传作者头像
-function handleUploadAuthor(file: any) {
-  let fromData = initFromData(file);
-  upload(fromData).then((res: any) => {
-    formData.authorAvatar = res.data;
-    loading.value = false;
-  });
-}
-//上传之前的操作
+
 function uploadBefore() {
   loading.value = true;
 }
-//初始化上传文件对象
-function initFromData(param: any) {
-  files.value = param.file;
-  var formData = new FormData();
-  formData.append("multipartFile", files.value);
-  return formData;
-}
+
 //提交
 function submitForm() {
-  let logins = "";
-  loginTypeLists.value.forEach((item: any) => {
-    if (item !== "") {
-      if (logins == "") {
-        logins = item;
-      } else {
-        logins = logins + "," + item;
-      }
-    }
-  });
-  let showObj = "";
-  showList.value.forEach((item: any) => {
-    if (item !== "") {
-      if (showObj == "") {
-        showObj = item;
-      } else {
-        showObj = showObj + "," + item;
-      }
-    }
-  });
-  formData.loginTypeList = logins;
-  formData.showList = showObj;
+  formData.loginTypeList = loginTypeLists.value.join(",");
+  formData.showList = showList.value.join(",");
   updateWebConfig(formData)
     .then((response) => {
       ElMessage.success("修改成功");

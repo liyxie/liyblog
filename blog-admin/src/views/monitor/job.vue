@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import {
   getJobPage,
   addJob,
@@ -165,31 +166,16 @@ function handleStatusChange(row: any) {
 }
 
 /** 删除 */
-function handleDelete(jobId: any) {
-  const jobIds = ref<any>([]);
-  if (jobId) {
-    jobIds.value.push(jobId);
-  }
-  if (ids.value.length) {
-    jobIds.value = ids.value;
-  }
-  if (!jobIds.value) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteJob(jobIds.value)
-      .then(() => {
-        ElMessage.success("操作成功");
-        handleQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(jobId?: number) {
+  const targets = await confirmDelete(ids.value, jobId);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteJob(targets)
+    .then(() => {
+      ElMessage.success("操作成功");
+      handleQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 /** 行checkbox 选中事件 */
@@ -285,7 +271,7 @@ onMounted(() => {
     <el-card shadow="never" class="table-container">
       <template #header>
         <el-button type="success" @click="openDialog()" v-hasPerm="['system:job:add']"><i-ep-plus />新增</el-button>
-        <el-button type="danger" :disabled="ids.length === 0" @click="handleDelete"
+        <el-button type="danger" :disabled="ids.length === 0" @click="handleDelete()"
           v-hasPerm="['system:job:delete']"><i-ep-delete />批量删除</el-button>
         <el-button type="info" icon="Operation" @click="handleJobLog">日志</el-button>
       </template>

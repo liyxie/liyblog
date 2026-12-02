@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import {
   getFriendPage,
   addFriend,
@@ -62,7 +63,7 @@ const loading = ref(false);
 const total = ref(0);
 const ids = ref<number[]>([]);
 const statusOptions = ref(["下架", "申请", "上架"]);
-const statusTypes = ref(["warning", "danger", "success"]);
+const statusTypes = ["warning", "danger", "success"] as const;
 
 const queryFormRef = ref(ElForm);
 const queryParams = reactive<FriendLinkQuery>({
@@ -159,31 +160,16 @@ function handleTop(row: any) {
 }
 
 /** 删除 */
-function handleDelete(friendLinkId: any) {
-  const friendLinkIds = ref<any>([]);
-  if (friendLinkId) {
-    friendLinkIds.value.push(friendLinkId);
-  }
-  if (ids.value.length) {
-    friendLinkIds.value = ids.value;
-  }
-  if (!friendLinkIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteFriend(friendLinkIds.value)
-      .then(() => {
-        ElMessage.success("操作成功");
-        handleQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(friendLinkId?: number) {
+  const targets = await confirmDelete(ids.value, friendLinkId);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteFriend(targets)
+    .then(() => {
+      ElMessage.success("操作成功");
+      handleQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 /** 行checkbox 选中事件 */
@@ -245,7 +231,7 @@ onMounted(() => {
         <el-button
           type="danger"
           :disabled="ids.length === 0"
-          @click="handleDelete"
+          @click="handleDelete()"
           v-hasPerm="['system:friendLink:delete']"
           ><i-ep-delete />批量删除</el-button
         >
@@ -266,7 +252,7 @@ onMounted(() => {
           <template #default="scope">
             <img
               v-if="scope.row.avatar"
-              :src="[scope.row.avatar]"
+              :src="scope.row.avatar"
               style="width: 50px; height: 50px"
             />
           </template>

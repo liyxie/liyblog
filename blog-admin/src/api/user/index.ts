@@ -89,7 +89,7 @@ export function updateUserPassword(data: PasswordData) {
  *
  * @param ids
  */
-export function deleteUsers(data: string) {
+export function deleteUsers(data: string[]) {
   return request({
     url: "/system/user/delete",
     method: "delete",

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import { getJobLogPage, deleteJobLog, cleanJobLog } from "@/api/monitor/jobLog";
 
 import { getDataByDictType } from "@/api/dict";
@@ -103,31 +104,16 @@ function handleClean() {
 }
 
 /** 删除 */
-function handleDelete(jobLogId: any) {
-  const jobLogIds = ref<any>([]);
-  if (jobLogId) {
-    jobLogIds.value.push(jobLogId);
-  }
-  if (ids.value.length) {
-    jobLogIds.value = ids.value;
-  }
-  if (!jobLogIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteJobLog(jobLogIds.value)
-      .then(() => {
-        ElMessage.success("操作成功");
-        handleQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(jobLogId?: number) {
+  const targets = await confirmDelete(ids.value, jobLogId);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteJobLog(targets)
+    .then(() => {
+      ElMessage.success("操作成功");
+      handleQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 // 返回按钮
 function handleBack() {
@@ -211,7 +197,7 @@ onMounted(() => {
         <el-button
           type="danger"
           :disabled="ids.length === 0"
-          @click="handleDelete"
+          @click="handleDelete()"
           v-hasPerm="['system:jobLog:delete']"
           ><i-ep-delete />批量删除</el-button
         >

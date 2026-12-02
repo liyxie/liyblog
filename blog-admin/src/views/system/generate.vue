@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import hljs from "highlight.js/lib/core";
+import java from "highlight.js/lib/languages/java";
+import xml from "highlight.js/lib/languages/xml";
+import highlightPlugin from "@highlightjs/vue-plugin";
+import "highlight.js/styles/atom-one-dark.css";
 import { getTablePage, preview, download } from "@/api/generate";
 
 defineOptions({
@@ -6,10 +11,13 @@ defineOptions({
   inheritAttrs: false,
 });
 
+hljs.registerLanguage("java", java);
+hljs.registerLanguage("xml", xml);
+const HighlightCode = highlightPlugin.component;
+
 const { copy } = useClipboard();
 
 const loading = ref(false);
-const ids = ref<number[]>([]);
 const total = ref(0);
 
 const queryParams = reactive<any>({
@@ -22,12 +30,9 @@ const tabelData = ref<any[]>();
 const dialog = reactive({
   title: "",
   visible: false,
-  dVisible: false,
-  data: {},
+  data: {} as Record<string, string>,
   activeName: "domain.java",
 });
-
-const formData = reactive<any>({});
 
 /** 查询 */
 function handleQuery() {
@@ -41,17 +46,6 @@ function handleQuery() {
       loading.value = false;
     });
 }
-/** 重置查询 */
-function resetQuery() {
-  queryParams.pageNo = 1;
-  handleQuery();
-}
-
-/** 行checkbox 选中事件 */
-function handleSelectionChange(selection: any) {
-  ids.value = selection.map((item: any) => item.id);
-}
-
 /** 复制代码 */
 function handleClipboard(text: any) {
   copy(text)
@@ -63,39 +57,29 @@ function handleClipboard(text: any) {
     });
 }
 
-//预览
-function openDialog(name: any, type: any) {
-  if (type == "download") {
-    formData.downloadPath = "";
-    formData.tableName = name;
-    dialog.title = "生成代码";
-    dialog.dVisible = true;
-    return;
-  }
-  preview(name)
-    .then((response) => {
-      dialog.data = response.data;
-      dialog.activeName = "domain.java";
-      dialog.title = "代码预览";
-      dialog.visible = true;
-    })
-    .catch((err) => {
-      console.log(err);
-    });
+async function openPreview(tableName: string) {
+  const { data } = await preview(tableName);
+  dialog.data = data;
+  dialog.activeName = "domain.java";
+  dialog.title = "代码预览";
+  dialog.visible = true;
 }
 
-/**
- * 生成代码
- */
-function handleDownload() {
-  download(formData)
-    .then((response) => {
-      dialog.dVisible = false;
-      ElMessage.success("下载成功！");
-    })
-    .catch((err) => {
-      console.log(err);
-    });
+async function handleDownload(tableName: string) {
+  loading.value = true;
+  try {
+    const { data } = await download(tableName);
+    const url = URL.createObjectURL(data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = tableName + ".zip";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } finally {
+    loading.value = false;
+  }
 }
 
 onMounted(() => {
@@ -113,9 +97,7 @@ onMounted(() => {
         highlight-current-row
         stripe
         fit
-        @selection-change="handleSelectionChange"
       >
-        <el-table-column align="center" type="selection"></el-table-column>
         <el-table-column label="表名称" align="center">
           <template #default="scope">
             <span>{{ scope.row.name }}</span>
@@ -140,7 +122,7 @@ onMounted(() => {
         <el-table-column label="操作" align="center">
           <template #default="scope">
             <el-button
-              @click="openDialog(scope.row.name, 'preview')"
+              @click="openPreview(scope.row.name)"
               type="primary"
               link
               icon="View"
@@ -149,13 +131,13 @@ onMounted(() => {
               预览
             </el-button>
             <el-button
-              @click="openDialog(scope.row.name, 'download')"
+              @click="handleDownload(scope.row.name)"
               type="success"
               link
               icon="Download"
               v-hasPerm="['system:generate:download']"
             >
-              生成
+              下载 ZIP
             </el-button>
           </template>
         </el-table-column>
@@ -182,11 +164,10 @@ onMounted(() => {
           v-for="(value, key) in dialog.data"
           :label="key.substring(key.lastIndexOf('/') + 1, key.indexOf('.vm'))"
           :name="key.substring(key.lastIndexOf('/') + 1, key.indexOf('.vm'))"
-          :key="value"
+          :key="key"
         >
           <el-scrollbar height="700px">
-            <highlightjs language="Java" :autodetect="false" :code="value">
-            </highlightjs>
+            <HighlightCode :language="key.endsWith('.xml.vm') ? 'xml' : 'java'" :autodetect="false" :code="value" />
             <el-link
               :underline="false"
               icon="DocumentCopy"
@@ -200,23 +181,6 @@ onMounted(() => {
       </el-tabs>
     </el-dialog>
 
-    <el-dialog :title="dialog.title" v-model="dialog.dVisible" width="30%">
-      <el-form ref="form" :model="formData" label-width="80px">
-        <el-form-item label="生成地址">
-          <el-input v-model="formData.downloadPath"></el-input>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleDownload">确 定</el-button>
-        </el-form-item>
-      </el-form>
-      <el-alert
-        title="地址示例：C:\blog"
-        type="success"
-        effect="dark"
-        :closable="false"
-      >
-      </el-alert>
-    </el-dialog>
   </div>
 </template>
 

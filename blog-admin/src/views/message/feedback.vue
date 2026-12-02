@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import {
   getFeedBackPage,
   deleteFeedBack,
@@ -47,32 +48,16 @@ function handleSelectionChange(selection: any) {
 }
 
 /** 删除标签 */
-function handleDelete(id: any) {
-  const formIds = ref<any>([]);
-  if (id) {
-    formIds.value.push(id);
-  }
-  if (ids.value.length) {
-    formIds.value = ids.value;
-  }
-  if (!formIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteFeedBack(formIds.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        handleQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(id?: number) {
+  const targets = await confirmDelete(ids.value, id);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteFeedBack(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      handleQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 //修改
@@ -115,7 +100,7 @@ onMounted(() => {
         <el-button
           type="danger"
           :disabled="ids.length === 0"
-          @click="handleDelete"
+          @click="handleDelete()"
           v-hasPerm="['system:feedback:delete']"
           ><i-ep-delete />批量删除</el-button
         >

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import {
   getUserPage,
   addUser,
@@ -28,7 +29,7 @@ const queryFormRef = ref(ElForm);
 const formRef = ref(ElForm);
 
 const loading = ref(false);
-const ids = ref<number[]>([]);
+const ids = ref<string[]>([]);
 const total = ref(0);
 
 const queryParams = reactive<any>({
@@ -145,31 +146,16 @@ function resetForm() {
 }
 
 /** 删除标签 */
-function handleDelete(id?: number) {
-  const userIds = ref<any>([]);
-  if (id) {
-    userIds.value.push(id);
-  }
-  if (ids.value.length) {
-    userIds.value = ids.value;
-  }
-  if (!userIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteUsers(userIds.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        resetQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(id?: string) {
+  const targets = await confirmDelete(ids.value, id);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteUsers(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      resetQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 //上传之前的操作
@@ -185,10 +171,9 @@ function uploadSectionFile(param: any) {
   var form = new FormData();
   // 文件对象
   form.append("multipartFile", files.value);
-  upload(form).then((res: any) => {
-    formData.avatar = res.data;
-    loading.value = false;
-  });
+  return upload(form)
+    .then(({ data }) => { formData.avatar = data; })
+    .finally(() => { loading.value = false; });
 }
 
 /**

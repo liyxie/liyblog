@@ -1,96 +1,48 @@
 import { loginApi, logoutApi } from "@/api/auth";
+import type { LoginData } from "@/api/auth/types";
 import { getUserInfoApi } from "@/api/user";
-import { resetRouter } from "@/router";
+import type { UserInfo } from "@/api/user/types";
 import { store } from "@/store";
+import { usePermissionStore } from "./permission";
+import { useTagsViewStore } from "./tagsView";
 
-import { LoginData } from "@/api/auth/types";
-import { UserInfo } from "@/api/user/types";
+function emptyUser(): UserInfo {
+  return { roles: [], perms: [], roleId: null, intro: null };
+}
 
 export const useUserStore = defineStore("user", () => {
-  const user = ref<UserInfo>({
-    roles: [],
-    perms: [],
-    roleId: null,
-    intro: null,
-  });
+  const user = ref<UserInfo>(emptyUser());
 
-  /**
-   * 登录
-   *
-   * @param {LoginData}
-   * @returns
-   */
-  function login(loginData: LoginData) {
-    return new Promise<void>((resolve, reject) => {
-      loginApi(loginData)
-        .then((response) => {
-          const { data } = response;
-          localStorage.setItem("accessToken", data);
-          resolve();
-        })
-        .catch((error) => {
-          reject(error);
-        });
-    });
+  async function login(credentials: LoginData) {
+    const { data: token } = await loginApi(credentials);
+    resetToken();
+    localStorage.setItem("accessToken", token);
   }
 
-  // 获取信息(用户昵称、头像、角色集合、权限集合)
-  function getUserInfo() {
-    return new Promise<UserInfo>((resolve, reject) => {
-      getUserInfoApi()
-        .then(({ data }) => {
-          if (!data) {
-            reject("Verification failed, please Login again.");
-            return;
-          }
-          if (!data.roleId) {
-            reject("getUserInfo: roles must be a non-null array!");
-            return;
-          }
-          Object.assign(user.value, { ...data });
-          resolve(data);
-        })
-        .catch((error) => {
-          reject(error);
-        });
-    });
+  async function getUserInfo(token: string) {
+    const { data } = await getUserInfoApi();
+    if (!data || data.roleId == null) throw new Error("无法读取用户角色");
+    if (localStorage.getItem("accessToken") === token) {
+      user.value = { ...emptyUser(), ...data };
+    }
   }
 
-  // user logout
-  function logout() {
-    return new Promise<void>((resolve, reject) => {
-      logoutApi()
-        .then(() => {
-          localStorage.setItem("accessToken", "");
-          location.reload(); // 清空路由
-          resolve();
-        })
-        .catch((error) => {
-          reject(error);
-        });
-    });
+  async function logout() {
+    const token = localStorage.getItem("accessToken");
+    await logoutApi();
+    if (localStorage.getItem("accessToken") === token) resetToken();
   }
 
-  // remove token
   function resetToken() {
-    console.log("resetToken");
-    return new Promise<void>((resolve) => {
-      localStorage.setItem("accessToken", "");
-      resetRouter();
-      resolve();
-    });
+    localStorage.removeItem("accessToken");
+    user.value = emptyUser();
+    usePermissionStore().clearRoutes();
+    useTagsViewStore().delAllViews();
   }
 
-  return {
-    user,
-    login,
-    getUserInfo,
-    logout,
-    resetToken,
-  };
+  return { user, login, getUserInfo, logout, resetToken };
 });
 
-// 非setup
 export function useUserStoreHook() {
   return useUserStore(store);
 }

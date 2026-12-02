@@ -9,7 +9,7 @@ export interface TagPageVO {
   /**
    * 文章量
    */
-  articleCount?: Number;
+  articleCount?: number;
   /**
    * 排序
    */
@@ -44,5 +44,5 @@ export interface TagForm {
   /**
    * 排序
    */
-  sort: Number;
+  sort: number;
 }

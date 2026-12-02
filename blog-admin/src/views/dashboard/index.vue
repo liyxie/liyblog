@@ -1,5 +1,5 @@
 <template>
-  <div class="dashboard-container">
+  <div class="dashboard-container" ref="dashboardElement">
     <!-- github角标 -->
     <github-corner class="github-corner" />
 
@@ -7,7 +7,7 @@
       <el-row justify="space-between">
         <el-col :span="18" :xs="24">
           <div class="flex h-full items-center">
-            <img class="w-20 h-20 mr-5 rounded-full" :src="userStore.user.avatar + '?imageView2/1/w/80/h/80'" />
+            <img class="w-20 h-20 mr-5 rounded-full" v-if="userStore.user.avatar" :src="userStore.user.avatar" alt="" />
             <div>
               <p>{{ greetings }}</p>
               <p class="text-sm text-gray">
@@ -67,7 +67,7 @@
 
     <el-row class="mt-3">
       <el-card style="padding: 16px 16px 0; width: 100%">
-        <div id="container" style="width: 100%; height: 300px"></div>
+        <div ref="contributionElement" style="width: 100%; height: 300px"></div>
       </el-card>
     </el-row>
 
@@ -97,7 +97,7 @@
         <el-card>
           <div class="e-title">文章分类统计</div>
           <div class="chart-wrapper">
-            <div id="categoryChart" class="chart" style="height: 310px; width: 100%"></div>
+            <div ref="categoryElement" class="chart" style="height: 310px; width: 100%"></div>
           </div>
         </el-card>
       </el-col>
@@ -113,7 +113,7 @@
     <el-row class="mt-3">
       <el-card style="width: 100%">
         <div class="e-title">一周访问量</div>
-        <div id="access" class="chart" style="height: 350px; width: 100%"></div>
+        <div ref="accessElement" class="chart" style="height: 350px; width: 100%"></div>
       </el-card>
     </el-row>
 
@@ -133,13 +133,30 @@ defineOptions({
 });
 
 import { useUserStore } from "@/store/modules/user";
-import { useTransition, TransitionPresets } from "@vueuse/core";
+
 
 const userStore = useUserStore();
 const date: Date = new Date();
 
-const categoryChart = ref();
-const chart = ref();
+const dashboardElement = ref<HTMLElement>();
+const contributionElement = ref<HTMLElement>();
+const categoryElement = ref<HTMLElement>();
+const accessElement = ref<HTMLElement>();
+const charts: echarts.ECharts[] = [];
+
+function createChart(element: HTMLElement) {
+  const chart = echarts.init(element);
+  charts.push(chart);
+  return chart;
+}
+
+function resizeCharts() {
+  charts.forEach((chart) => chart.resize());
+}
+
+useResizeObserver(dashboardElement, resizeCharts);
+onActivated(resizeCharts);
+onBeforeUnmount(() => charts.splice(0).forEach((chart) => chart.dispose()));
 const articles = ref();
 const dashboard = ref();
 const tagsList = ref<any>([]);
@@ -163,11 +180,11 @@ const greetings = computed(() => {
   }
 });
 
-const duration = 5000;
 
 //初始化文章贡献度
 function initContributeDate(contributeDate: any, blogContributeCount: any) {
-  let chart = markRaw(echarts.init(document.getElementById("container")));
+  if (!contributionElement.value) return;
+  const chart = createChart(contributionElement.value);
   let option = {
     //设置背景
     // backgroundColor: '#d0d0d0',
@@ -252,17 +269,13 @@ function initContributeDate(contributeDate: any, blogContributeCount: any) {
     ],
   };
   chart.setOption(option);
-  window.addEventListener("resize", function () {
-    chart.resize();
-  });
 }
 
 //初始化分类统计
 function initCategoryChart(categoryList: any, result: any) {
-  categoryChart.value = markRaw(
-    echarts.init(document.getElementById("categoryChart"))
-  );
-  categoryChart.value.setOption({
+  if (!categoryElement.value) return;
+  const chart = createChart(categoryElement.value);
+  chart.setOption({
     tooltip: {
       trigger: "item",
       formatter: "{a} <br/>{b} : {c} ({d}%)",
@@ -285,39 +298,16 @@ function initCategoryChart(categoryList: any, result: any) {
       },
     ],
   });
-  let chart = categoryChart.value;
-  window.addEventListener("resize", function () {
-    chart.resize();
-  });
 }
 
 //初始化访问线状图
-function initUserAccessChart(datas: any) {
-  chart.value = markRaw(echarts.init(document.getElementById("access")));
-  let data = ref<any>({
-    createData: 0,
-    countData: 0,
-    accessData: 0,
-  });
-  let createData = <any>[];
-  let countData = <any>[];
-  let accessData = <any>[];
-  datas.forEach((item: any) => {
-    createData.push(item.createTime);
-    countData.push(item.ip);
-    accessData.push(item.access);
-  });
-  data.value.createData = createData;
-  data.value.countData = countData;
-  data.value.accessData = accessData;
-  setOptions(data.value);
-}
-
-function setOptions(data: any) {
-  let createData = data.createData;
-  let countData = data.countData;
-  let accessData = data.accessData;
-  chart.value.setOption({
+function initUserAccessChart(datas: { createTime: string; ip: number; access: number }[]) {
+  if (!accessElement.value) return;
+  const chart = createChart(accessElement.value);
+  const createData = datas.map((entry) => entry.createTime);
+  const countData = datas.map((entry) => entry.ip);
+  const accessData = datas.map((entry) => entry.access);
+  chart.setOption({
     xAxis: {
       data: createData,
       boundaryGap: false,
@@ -383,15 +373,10 @@ function setOptions(data: any) {
       },
     ],
   });
-  let c = chart.value;
-  window.addEventListener("resize", function () {
-    c.resize();
-  });
 }
 
 onMounted(() => {
   getDashboardBottomStatistics().then((res) => {
-    console.log(res.data);
     dashboard.value = res.data.dashboard;
     tagsList.value = res.data.tagsList;
     articles.value = res.data.articles;

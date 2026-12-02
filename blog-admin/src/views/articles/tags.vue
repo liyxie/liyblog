@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import { getTagPage, updateTag, addTag, deleteTag } from "@/api/tag";
 import { TagForm, TagPageVO, TagQuery } from "@/api/tag/types";
 
@@ -115,36 +116,18 @@ function resetForm() {
 }
 
 /** 删除 */
-function handleDelete(id?: number) {
-  const formIds = ref<any>([]);
-  if (id) {
-    formIds.value.push(id);
-  }
-  if (ids.value.length) {
-    formIds.value = ids.value;
-  }
-  if (!formIds) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteTag(formIds.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        resetQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete(id?: number) {
+  const targets = await confirmDelete(ids.value, id);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteTag(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      resetQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
-const handleChange = (value: Number) => {
-  formData.sort = value;
-};
 
 onMounted(() => {
   handleQuery();
@@ -260,7 +243,6 @@ onMounted(() => {
             v-model="formData.sort"
             :min="1"
             :max="10"
-            @change="handleChange"
           />
         </el-form-item>
       </el-form>

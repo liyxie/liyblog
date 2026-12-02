@@ -100,7 +100,7 @@
                     <div class="cell">Key数量</div>
                   </td>
                   <td class="el-table__cell is-leaf">
-                    <div class="cell" v-if="cache.dbSize">
+                    <div class="cell" v-if="cache.dbSize != null">
                       {{ cache.dbSize }}
                     </div>
                   </td>
@@ -121,28 +121,6 @@
         </el-card>
       </el-col>
 
-      <!-- <el-col :span="12" class="card-box">
-        <el-card>
-          <template #header><span>命令统计</span></template>
-          <div
-            style="margin: 0 auto; text-align: center"
-            class="el-table el-table--enable-row-hover el-table--medium"
-          >
-            <div ref="commandstatsRef" style="height: 420px" />
-          </div>
-        </el-card>
-      </el-col>
-
-      <el-col :span="12" class="card-box">
-        <el-card style="margin-left: 10px">
-          <template #header>
-            <span>内存信息</span>
-          </template>
-          <div style="margin: 0 auto; text-align: center">
-            <div ref="usedmemoryRef" style="height: 420px" />
-          </div>
-        </el-card>
-      </el-col> -->
     </el-row>
 
     <el-card shadow="never" class="table-container">
@@ -164,7 +142,7 @@
           :show-overflow-tooltip="true"
         >
           <template #default="scope">
-            <div v-if="scope.row.value">{{ scope.row.value }}</div>
+            <div v-if="scope.row.value != null">{{ scope.row.value }}</div>
             <div class="not-show" @click="getKeyValue(scope.row)" v-else>
               点击加载
             </div>
@@ -198,7 +176,6 @@
 
 <script setup lang="ts">
 import { getCacheInfo, getCacheList, getValue, deleteCache } from "@/api/cache";
-import * as echarts from "echarts";
 
 defineOptions({
   name: "Cache",
@@ -212,15 +189,10 @@ const queryParams = reactive<any>({
 
 const loading = ref(false);
 
-const commandstats = ref();
-const usedmemory = ref();
-const cache = ref({});
+const cache = ref<{ info?: Record<string, string>; dbSize?: number }>({});
 
 const tableData = ref([]);
 const total = ref(0);
-
-const commandstatsRef = ref();
-const usedmemoryRef = ref();
 
 /** 查询 */
 function handleQuery() {
@@ -267,48 +239,6 @@ function handleDelete(key: string) {
 function getInfo() {
   getCacheInfo().then((response: any) => {
     cache.value = response.data;
-    commandstats.value = echarts.init(commandstatsRef.value, "macarons");
-    commandstats.value.setOption({
-      tooltip: {
-        trigger: "item",
-        formatter: "{a} <br/>{b} : {c} ({d}%)",
-      },
-      series: [
-        {
-          name: "命令",
-          type: "pie",
-          roseType: "radius",
-          radius: [15, 95],
-          center: ["50%", "38%"],
-          data: response.data.commandStats,
-          animationEasing: "cubicInOut",
-          animationDuration: 1000,
-        },
-      ],
-    });
-    usedmemory.value = echarts.init(usedmemoryRef.value, "macarons");
-    usedmemory.value.setOption({
-      tooltip: {
-        formatter: "{b} <br/>{a} : " + cache.value.info.used_memory_human,
-      },
-      series: [
-        {
-          name: "峰值",
-          type: "gauge",
-          min: 0,
-          max: 1000,
-          detail: {
-            formatter: cache.value.info.used_memory_human,
-          },
-          data: [
-            {
-              value: parseFloat(cache.value.info.used_memory_human),
-              name: "内存消耗",
-            },
-          ],
-        },
-      ],
-    });
   });
 }
 

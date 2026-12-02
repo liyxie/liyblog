@@ -1,6 +1,12 @@
 import request from "@/utils/request";
 import { AxiosPromise } from "axios";
 
+export interface DictOption {
+  id: number;
+  label: string;
+  value: string;
+}
+
 
 /**
  * 字典类型分页列表

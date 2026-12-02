@@ -34,10 +34,11 @@ export function preview(tableName:string){
  * 下载
  *
  */
-export function download(params:any) {
+export function download(tableName: string): AxiosPromise<Blob> {
   return request({
     url: "/system/generate/download",
     method: "get",
-    params:params
+    params: { tableName },
+    responseType: "blob",
   });
 }

@@ -9,7 +9,7 @@ import { FriendLinkForm, FriendLinkPageVO, FriendLinkQuery} from "./types";
  */
 export function getFriendPage(
   queryParams?: FriendLinkQuery
-): AxiosPromise<FriendLinkPageVO> {
+): AxiosPromise<PageResult<FriendLinkPageVO[]>> {
   return request({
     url: "/system/friend/list",
     method: "get",

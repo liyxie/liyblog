@@ -117,11 +117,4 @@ const router = createRouter({
   scrollBehavior: () => ({ left: 0, top: 0 }),
 });
 
-/**
- * 重置路由
- */
-export function resetRouter() {
-  router.replace({ path: "/login" });
-}
-
 export default router;

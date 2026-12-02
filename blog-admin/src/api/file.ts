@@ -5,13 +5,19 @@ import request from "@/utils/request";
  *
  * @param queryParams
  */
-export function upload(data: any) {
+export function upload(data: FormData) {
   return request({
     url: "/system/file/upload",
     method: "POST",
-    headers: { "Content-Type": "multipart/articles-data" },
+    headers: { "Content-Type": "multipart/form-data" },
     data,
   });
+}
+
+export function uploadFile(file: File) {
+  const data = new FormData();
+  data.append("multipartFile", file);
+  return upload(data);
 }
 
 /**

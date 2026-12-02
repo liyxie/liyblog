@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/utils/confirmDelete";
 import { getUserLogPage, deleteUserLog } from "@/api/logs/userLog";
 
 defineOptions({
@@ -36,24 +37,16 @@ function handleSelectionChange(selection: any) {
 }
 
 /** 删除标签 */
-function handleDelete() {
-  if (!ids.value) {
-    ElMessage.warning("请勾选删除项");
-    return;
-  }
-  ElMessageBox.confirm("确认删除已选中的数据项?", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(() => {
-    loading.value = true;
-    deleteUserLog(ids.value)
-      .then(() => {
-        ElMessage.success("删除成功");
-        handleQuery();
-      })
-      .finally(() => (loading.value = false));
-  });
+async function handleDelete() {
+  const targets = await confirmDelete(ids.value);
+  if (!targets.length) return;
+  loading.value = true;
+  return deleteUserLog(targets)
+    .then(() => {
+      ElMessage.success("删除成功");
+      handleQuery();
+    })
+    .finally(() => (loading.value = false));
 }
 
 onMounted(() => {

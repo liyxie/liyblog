@@ -21,11 +21,11 @@ export interface FriendLinkPageVO {
   /**
    * 状态
    */
-  status?: Number;
+  status?: number;
   /**
    * 排序
    */
-  sort?: Number;
+  sort?: number;
   /**
    * 创建时间
    */
@@ -38,7 +38,7 @@ export interface FriendLinkPageVO {
  */
 export interface FriendLinkQuery extends PageQuery {
   name?: string;
-  status?:Number;
+  status?:number;
 }
 
 
@@ -69,16 +69,16 @@ export interface FriendLinkForm {
   /**
    * 状态
    */
-  status?: Number;
+  status?: number;
   /**
    * 排序
    */
-  sort?: Number;
+  sort?: number;
 
   /**
    * 站长邮箱
    */
-  email?: Number;
+  email?: string;
 
   /**
    * 下架原因
