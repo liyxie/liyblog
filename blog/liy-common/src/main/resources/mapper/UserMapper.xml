@@ -14,7 +14,7 @@
             <if test="username != null and username != ''">
                 nickname like concat('%',#{username},'%')
             </if>
-            <if test="loginType != null and loginType != ''">
+            <if test="loginType != null">
                 and login_type=#{loginType}
             </if>
         </where>

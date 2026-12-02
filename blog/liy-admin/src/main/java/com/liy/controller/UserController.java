@@ -9,6 +9,7 @@ import com.liy.dto.user.SystemUserDTO;
 import com.liy.dto.user.UserPasswordDTO;
 import com.liy.entity.User;
 import com.liy.service.UserService;
+import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +40,7 @@ public class UserController {
     @SaCheckPermission("system:user:add")
     @Operation(summary = "添加用户")
     @OperationLogger(value = "添加用户")
-    public ResponseResult addUser(@RequestBody SystemUserDTO user) {
+    public ResponseResult addUser(@Valid @RequestBody SystemUserDTO user) {
         return userService.addUser(user);
     }
 

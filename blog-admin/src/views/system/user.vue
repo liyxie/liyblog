@@ -46,10 +46,8 @@ const dialog = reactive({
   type: "",
 });
 
-const formData = reactive<any>({
-  name: "",
-  sort: 1,
-});
+const formData = ref<any>({});
+let dialogRequest = 0;
 
 const rules = reactive({
   username: [
@@ -90,19 +88,20 @@ function handleSelectionChange(selection: any) {
 }
 
 /** 打开标签表单弹窗 */
-function openDialog(user?: any) {
-  dialog.visible = true;
+async function openDialog(user?: any) {
+  const request = ++dialogRequest;
   if (user) {
+    const { data } = await getUserInfo(user.id);
+    if (request !== dialogRequest || !data?.id) return;
+    formData.value = data;
     dialog.title = "修改用户";
-    getUserInfo(user.id).then((res) => {
-      Object.assign(formData, res.data);
-      dialog.type = "update";
-    });
+    dialog.type = "update";
   } else {
+    formData.value = { status: 1 };
     dialog.title = "新增用户";
     dialog.type = "add";
-    Object.assign(formData, { status: 1 });
   }
+  dialog.visible = true;
 }
 
 /** 保存提交 */
@@ -110,9 +109,8 @@ function handleSubmit() {
   formRef.value.validate((valid: any) => {
     if (valid) {
       loading.value = true;
-      const userId = formData.id;
-      if (userId) {
-        updateUser(formData)
+      if (dialog.type === "update") {
+        updateUser(formData.value)
           .then(() => {
             ElMessage.success("修改成功");
             closeDialog();
@@ -120,7 +118,7 @@ function handleSubmit() {
           })
           .finally(() => (loading.value = false));
       } else {
-        addUser(formData)
+        addUser(formData.value)
           .then(() => {
             ElMessage.success("新增成功");
             closeDialog();
@@ -134,15 +132,9 @@ function handleSubmit() {
 
 /** 关闭表单弹窗 */
 function closeDialog() {
+  ++dialogRequest;
   dialog.visible = false;
-  resetForm();
-}
-
-/** 重置表单 */
-function resetForm() {
-  formRef.value.resetFields();
-  formRef.value.clearValidate();
-  formData.id = undefined;
+  formRef.value?.clearValidate();
 }
 
 /** 删除标签 */
@@ -165,6 +157,7 @@ function uploadBefore() {
 
 // 上传头像
 function uploadSectionFile(param: any) {
+  const target = formData.value;
   let file = param.file;
   files.value = file;
   // FormData 对象
@@ -172,7 +165,7 @@ function uploadSectionFile(param: any) {
   // 文件对象
   form.append("multipartFile", files.value);
   return upload(form)
-    .then(({ data }) => { formData.avatar = data; })
+    .then(({ data }) => { target.avatar = data; })
     .finally(() => { loading.value = false; });
 }
 
@@ -405,7 +398,7 @@ onMounted(() => {
           <el-input v-model="formData.username" autocomplete="off"></el-input>
         </el-form-item>
         <el-form-item v-if="dialog.type == 'add'" prop="password" label="密码">
-          <el-input v-model="formData.password" autocomplete="off"></el-input>
+          <el-input type="password" v-model="formData.password" autocomplete="new-password" show-password />
         </el-form-item>
         <el-form-item prop="nickname" label="昵称">
           <el-input v-model="formData.nickname" autocomplete="off"></el-input>
@@ -438,7 +431,7 @@ onMounted(() => {
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="handleSubmit">确 定</el-button>
+          <el-button type="primary" :loading="loading" @click="handleSubmit">确 定</el-button>
           <el-button @click="closeDialog">取 消</el-button>
         </div>
       </template>

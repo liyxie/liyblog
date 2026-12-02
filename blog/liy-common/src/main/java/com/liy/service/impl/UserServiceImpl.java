@@ -90,6 +90,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         User user = BeanCopyUtil.copyObject(dto,User.class);
         user.setPassword(AesEncryptUtil.aesEncrypt(user.getPassword()));
         baseMapper.insert(user);
+        user.setPassword(null);
         return ResponseResult.success(user);
     }
 
@@ -101,6 +102,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ResponseResult updateUser(User user) {
+        // 密码由专用接口校验并加密，资料编辑只更新个人资料和角色。
+        user = User.builder().id(user.getId()).username(user.getUsername())
+                .nickname(user.getNickname()).avatar(user.getAvatar()).intro(user.getIntro())
+                .bjCover(user.getBjCover()).webSite(user.getWebSite())
+                .roleId(user.getRoleId()).status(user.getStatus()).build();
         baseMapper.updateById(user);
         return ResponseResult.success();
     }
