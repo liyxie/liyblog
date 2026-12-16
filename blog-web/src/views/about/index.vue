@@ -12,58 +12,12 @@ import { useSiteStore } from "@/store/moudel/site.js";
 const siteStore = useSiteStore()
 </script>
 
-<style lang="scss" scoped>
-.about-box {
-    padding: 10px;
-
-    @media screen and (max-width: 1118px) {
-        .box1 {
-            width: 100%;
-        }
-    }
-
-    @media screen and (min-width: 1119px) {
-        .box1 {
-            width: 65%;
-        }
-    }
-
-    .box1 {
-        margin-top: 80px;
-        background-color: var(--background-color);
-        height: 100%;
-
-        ::v-deep(.vuepress-markdown-body) {
-            background-color: var(--background-color) !important;
-            color: var(--article-color) !important;
-        }
-
-        .title {
-            font-size: 24px;
-            color: var(--article-color);
-            text-align: center;
-            padding-top: 20px;
-            margin-bottom: 15px;
-            word-break: break-word;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-            font-weight: 500;
-        }
-
-        ::v-deep(.content) {
-            margin-top: 30px;
-            padding: 0 50px;
-            color: var(--article-color);
-
-            img {
-                width: 100%;
-            }
-        }
-    }
-
-    .authorInfo {
-        margin-top: 80px;
-        margin-left: 20px;
-        width: 18%;
-    }
-}
+<style scoped>
+.box1 { width: min(94%, 880px); margin-top: calc(var(--header-height) + 24px); padding: clamp(20px, 4vw, 48px); }
+.title { font-size: 28px; color: var(--text-color1); }
+.content { margin-top: 26px; line-height: 1.9; overflow-wrap: anywhere; color: var(--article-color); }
+.content :deep(img) { max-width: 100%; height: auto; border-radius: 12px; }
+.content :deep(a) { color: var(--theme-color); }
+.content :deep(p) { margin: 1em 0; }
+.content :deep(pre) { overflow: auto; }
 </style>

@@ -4,6 +4,7 @@
       :lock-scroll="false"
       :close-on-click-modal="false"
       class="dialog"
+      width="min(440px, 92vw)"
       center
       :title="title"
       v-model="dialogFormVisible"
@@ -32,7 +33,7 @@
             ></el-input>
           </el-form-item>
         </el-form>
-        <el-button type="success" class="loginBtn" @click="login" round
+        <el-button type="primary" class="loginBtn" @click="login" round
           >登录</el-button
         >
 
@@ -281,7 +282,7 @@
           <p>扫码关注公众号，回复验证码完成登录</p>
           <p>
             登录验证码：
-            <span style="color: red; margin-right: 5px">{{
+            <span style="color: var(--theme-color); margin-right: 5px">{{
               wechatLoginCode
             }}</span>
             <el-icon
@@ -497,16 +498,8 @@ function openAuthLogin(source) {
 </script>
 
 <style lang="scss" scoped>
-::v-deep(.el-overlay-dialog) {
-  background-image: url(https://www.img.liy1900.icu/www/blog/component/1587.png) !important;
-}
-@media screen and (min-width: 1119px) {
-  ::v-deep(.el-dialog) {
-    width: 23% !important;
-    border-radius: 10px !important;
-  }
-}
 .dialog {
+
   .wxImg {
     width: 50%;
     display: block;
@@ -514,11 +507,9 @@ function openAuthLogin(source) {
   }
 
   .loginBtn {
-    margin-top: 30px;
-    text-align: center;
     display: block;
-    margin: 0 auto;
-    width: 50%;
+    margin: 24px auto 16px;
+    width: 100%;
   }
 
   .regitstBtn {
@@ -562,14 +553,14 @@ function openAuthLogin(source) {
 
   .social-login-title {
     margin-top: 1.5rem;
-    color: #b5b5b5;
+    color: var(--muted);
     font-size: 0.75rem;
     text-align: center;
 
     &::before {
       content: "";
       display: inline-block;
-      background-color: #d8d8d8;
+      background-color: var(--border-line);
       width: 60px;
       height: 1px;
       margin: 0 12px;
@@ -579,7 +570,7 @@ function openAuthLogin(source) {
     &::after {
       content: "";
       display: inline-block;
-      background-color: #d8d8d8;
+      background-color: var(--border-line);
       width: 60px;
       height: 1px;
       margin: 0 12px;

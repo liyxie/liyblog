@@ -128,6 +128,7 @@
       <vue-cal
         v-bind="calendarConfig"
         locale="zh-cn"
+        :dark="siteStore.isDark"
         :events="events"
         @event-click="handleEventClick"
         @event-dblclick="handleEventClick"
@@ -150,6 +151,7 @@
 <script setup name="Calendar">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { VueCal } from 'vue-cal'
+import { useSiteStore } from '@/store/moudel/site.js'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   getUserCalendarList, 
@@ -162,6 +164,7 @@ import {
 import './index.scss' 
 
 import 'vue-cal/style'
+const siteStore = useSiteStore()
 const eventFormRef = ref(null)
 
 // 事件列表

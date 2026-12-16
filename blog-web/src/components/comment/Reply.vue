@@ -247,7 +247,7 @@ function addComment() {
 
             &:empty:before {
               content: attr(data-placeholder);
-              color: #666;
+              color: var(--muted);
             }
           }
         }
@@ -288,7 +288,7 @@ function addComment() {
             .upload-btn {
               margin-left: auto;
               color: #fff;
-              background-color: var(--theme-color);
+              background-color: var(--el-color-primary);
               position: relative;
             }
           }
@@ -297,13 +297,13 @@ function addComment() {
             .upload-btn {
               margin-left: auto;
               color: #fff;
-              background-color: var(--theme-color);
+              background-color: var(--el-color-primary);
               overflow: hidden;
               transition: all 0.5s;
               position: relative;
 
               &:hover {
-                background-color: #00c853;
+                background-color: var(--el-color-primary-dark-2);
               }
 
               &:hover::before {

@@ -39,28 +39,3 @@ function openTool(value) {
     }
 }
 </script>
-
-<style lang="scss" scoped>
-.menu-class {
-    border-radius: 4px;
-    max-height: 85%;
-    background-color: var(--background-color);
-    overflow: auto;
-    box-shadow: var(--el-box-shadow-light);
-    border-right: rgba(0, 0, 0, 0.3);
-
-    ::v-deep(.el-sub-menu__title) {
-        color: var(--text-color);
-    }
-
-    ::v-deep(.el-menu-item) {
-        color: var(--text-color);
-    }
-
-    ::v-deep(.el-menu) {
-        background-color: var(--background-color);
-    }
-
-
-}
-</style>

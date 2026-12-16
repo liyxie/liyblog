@@ -25,12 +25,12 @@ const props = defineProps({
     padding: 40px 0;
 
     .tips {
-        color: #999;
+        color: var(--muted);
         font-size: 14px;
         margin-top: 10px;
     }
     svg{
-        width: 40em;
+        width: min(100%, 20em);
         height: 15em;
     }
 }

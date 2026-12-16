@@ -2,7 +2,7 @@
   <div class="archive container" v-sy-loading="fullscreenLoading">
     <!-- 归档列表 -->
     <el-card class="archive-container">
-      <div class="num">目前共计{{ count }}篇文章，继续加油</div>
+      <div class="num">文章归档 · {{ count }} 篇</div>
 
       <div
         style="border-bottom: 1px solid var(--border-line); margin-bottom: 20px"
@@ -115,16 +115,16 @@ onMounted(() => {
 
   @media screen and (min-width: 1119px) {
     .archive-container {
-      width: 60%;
+      width: min(94%, 960px);
     }
   }
 
   .archive-container {
-    margin-top: 80px;
+    margin-top: calc(var(--header-height) + 24px);
     height: 100%;
     text-align: center;
     background-color: var(--background-color);
-    padding: 5px 40px;
+    padding: 12px clamp(12px, 4vw, 40px);
 
     .num {
       line-height: 50px;
@@ -183,20 +183,20 @@ onMounted(() => {
         box-sizing: border-box;
         margin-left: 20px;
         height: auto;
-        padding: 0 0 0 20px;
+        padding-left: 8px;
         text-align: left;
 
         .timeline-title {
-          font-size: 14px;
+          font-size: 16px;
           word-break: break-all;
           margin-bottom: 16px;
           color: var(--article-color);
           font-weight: 500;
-          margin-left: 20px;
+          margin-left: 6px;
           display: block;
           text-decoration: none;
           padding: 10px 0px;
-          border-bottom: 1px dashed #dbdde0;
+          border-bottom: 1px solid var(--border-line);
 
           &:hover {
             color: var(--theme-color);

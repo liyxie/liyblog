@@ -189,7 +189,7 @@
                           <p>
                             <a
                               href="javascript:;"
-                              style="color: #99ce00; text-decoration: none"
+                              style="color: var(--theme-color); text-decoration: none"
                               >@{{ childrenItem.replyNickname }}
                             </a>
                             <span v-safe-html="childrenItem.content"></span>
@@ -494,7 +494,7 @@ function splitIpAddress(address) {
 
             &:empty:before {
               content: attr(data-placeholder);
-              color: #666;
+              color: var(--muted);
             }
           }
         }
@@ -524,7 +524,7 @@ function splitIpAddress(address) {
             .upload-btn {
               margin-left: auto;
               color: #fff;
-              background-color: var(--theme-color);
+              background-color: var(--el-color-primary);
               position: relative;
             }
           }
@@ -533,13 +533,13 @@ function splitIpAddress(address) {
             .upload-btn {
               margin-left: auto;
               color: #fff;
-              background-color: var(--theme-color);
+              background-color: var(--el-color-primary);
               overflow: hidden;
               transition: all 0.5s;
               position: relative;
 
               &:hover {
-                background-color: #00c853;
+                background-color: var(--el-color-primary-dark-2);
               }
 
               &:hover::before {
@@ -619,7 +619,7 @@ function splitIpAddress(address) {
               text-decoration: none;
               font-size: 14px;
               font-weight: 600;
-              color: #82848a;
+              color: var(--muted);
             }
 
             svg {
@@ -658,7 +658,7 @@ function splitIpAddress(address) {
                   height: 40px;
                   border-radius: 100%;
                   box-shadow: 0 1px 10px -6px rgba(0, 0, 0, 0.5);
-                  background-color: #f5f5f5;
+                  background-color: var(--hover-color);
                   transition: transform 0.75s;
 
                   &:hover {
@@ -673,7 +673,7 @@ function splitIpAddress(address) {
                 font-size: 16px;
                 margin-bottom: 5px;
                 text-transform: uppercase;
-                color: #9499a8;
+                color: var(--muted);
                 margin-left: 50px;
 
                 section {
@@ -687,7 +687,7 @@ function splitIpAddress(address) {
                   float: right;
                   text-transform: uppercase;
                   color: #fff;
-                  background-color: var(--theme-color);
+                  background-color: var(--el-color-primary);
                   line-height: 20px;
                   padding: 0 6px;
                   border-radius: 3px;
@@ -705,11 +705,11 @@ function splitIpAddress(address) {
                       display: inline-block;
                       margin-top: 6px;
                       font-size: 12px;
-                      color: #657786;
+                      color: var(--muted);
                     }
 
                     .useragent-info {
-                      color: #657786;
+                      color: var(--muted);
 
                       svg {
                         vertical-align: -2px;
@@ -719,14 +719,14 @@ function splitIpAddress(address) {
                     }
 
                     .ipAddress {
-                      color: #657786;
+                      color: var(--muted);
                     }
                   }
                 }
               }
 
               .body {
-                color: #63686d;
+                color: var(--muted);
                 position: relative;
                 margin-bottom: 15px;
                 line-height: 1;
@@ -800,7 +800,7 @@ function splitIpAddress(address) {
                         height: 40px;
                         border-radius: 100%;
                         box-shadow: 0 1px 10px -6px rgba(0, 0, 0, 0.5);
-                        background-color: #f5f5f5;
+                        background-color: var(--hover-color);
                         transition: transform 0.75s;
 
                         &:hover {
@@ -815,7 +815,7 @@ function splitIpAddress(address) {
                       font-size: 16px;
                       margin-bottom: 5px;
                       text-transform: uppercase;
-                      color: #9499a8;
+                      color: var(--muted);
                       margin-left: 50px;
 
                       section {
@@ -830,7 +830,7 @@ function splitIpAddress(address) {
                         float: right;
                         text-transform: uppercase;
                         color: #fff;
-                        background-color: var(--theme-color);
+                        background-color: var(--el-color-primary);
                         line-height: 20px;
                         padding: 0 6px;
                         border-radius: 3px;
@@ -848,11 +848,11 @@ function splitIpAddress(address) {
                             display: inline-block;
                             margin-top: 6px;
                             font-size: 12px;
-                            color: #657786;
+                            color: var(--muted);
                           }
 
                           .useragent-info {
-                            color: #657786;
+                            color: var(--muted);
 
                             svg {
                               vertical-align: -2px;
@@ -862,14 +862,14 @@ function splitIpAddress(address) {
                           }
 
                           .ipAddress {
-                            color: #657786;
+                            color: var(--muted);
                           }
                         }
                       }
                     }
 
                     .body {
-                      color: #63686d;
+                      color: var(--muted);
                       position: relative;
                       margin-bottom: 15px;
                       line-height: 1;

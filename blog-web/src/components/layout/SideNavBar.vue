@@ -1,203 +1,190 @@
 <template>
-  <div>
-    <el-drawer
-      class="nav"
-      direction="ltr"
-      :with-header="false"
-      v-model="dialogVisible"
-      :show-close="false"
-    >
-      <!-- 内容 -->
-      <div class="warpper">
-        <!-- 博主介绍 -->
-        <div class="blogger-info">
-          <el-avatar :src="siteStore.getWebInfo.authorAvatar"></el-avatar>
+  <el-drawer
+    class="nav-drawer"
+    direction="ltr"
+    :with-header="false"
+    v-model="dialogVisible"
+    :show-close="false"
+  >
+    <aside class="mobile-nav">
+      <div class="mobile-brand">
+        <el-avatar :src="siteStore.getWebInfo.authorAvatar">{{
+          siteStore.webInfo.author?.slice(0, 1) || "L"
+        }}</el-avatar>
+        <div>
+          <strong>{{ siteStore.getWebInfo.author || siteStore.getWebInfo.name }}</strong
+          ><span>{{ siteStore.getWebInfo.authorInfo }}</span>
         </div>
-
-        <hr />
-        <!-- 页面导航 -->
-        <div class="menu-container">
-          <div class="menus-item">
-            <a @click="handleClike('/')">
-              <el-icon><House /></el-icon>首页
-            </a>
-          </div>
-          <div class="menus-item">
-            <a @click="handleClike('/archive')">
-              <el-icon><Folder /></el-icon>归档
-            </a>
-          </div>
-
-          <div class="menus-item">
-            <a @click="handleClike('/category')">
-              <el-icon><Film /></el-icon>分类
-            </a>
-          </div>
-          <div class="menus-item">
-            <a @click="handleClike('/tags')">
-              <el-icon><DocumentRemove /></el-icon>标签
-            </a>
-          </div>
-          <div class="menus-item">
-            <a @click="handleClike('/message')">
-              <el-icon><Message /></el-icon>留言
-            </a>
-          </div>
-          <div class="menus-item">
-            <a @click="handleClike('/say')">
-              <el-icon><ChatLineRound /></el-icon>说说
-            </a>
-          </div>
-          <div class="menus-item">
-            <a @click="handleClike('/link')">
-              <el-icon><Link /></el-icon>友链
-            </a>
-          </div>
-          <div class="menus-item">
-            <router-link to="/tools" @click="dialogVisible = false">
-              <el-icon><Tools /></el-icon>工具
-            </router-link>
-          </div>
-          <div class="menus-item">
-            <a @click="handleClike('/about')">
-              <el-icon><InfoFilled /></el-icon>关于
-            </a>
-          </div>
-
-          <div class="menus-item" v-if="!userStore.getUserInfo">
-            <a @click="openLogin"><el-icon><User /></el-icon>登录 </a>
-          </div>
-          <div v-else>
-            <div class="menus-item">
-              <a @click="handleClike('/user')"
-                ><el-icon><User /></el-icon>个人中心
-              </a>
-            </div>
-            <div class="menus-item">
-              <a @click="handleLogout"
-                ><el-icon><CircleClose /></el-icon>退出</a
-              >
-            </div>
-          </div>
-        </div>
+        <button type="button" aria-label="关闭导航" @click="dialogVisible = false">×</button>
       </div>
-    </el-drawer>
-  </div>
+      <div class="mobile-nav-label">浏览</div>
+      <nav class="mobile-nav-links" @click="dialogVisible = false">
+        <router-link
+          v-for="item in links"
+          :key="item.path"
+          :to="item.path"
+          :class="{ active: route.path === item.path }"
+        >
+          <el-icon><component :is="item.icon" /></el-icon><span>{{ item.label }}</span
+          ><el-icon class="nav-arrow"><ArrowRight /></el-icon>
+        </router-link>
+      </nav>
+      <section v-if="userStore.getUserInfo" class="mobile-account">
+        <button type="button" @click="go('/calendar')">
+          <el-icon><Calendar /></el-icon>事件日历
+        </button>
+        <button type="button" @click="go('/msg')">
+          <el-icon><Bell /></el-icon>消息
+        </button>
+        <button type="button" @click="go('/user')">
+          <el-icon><User /></el-icon>个人中心
+        </button>
+        <button type="button" @click="handleLogout">
+          <el-icon><CircleClose /></el-icon>退出登录
+        </button>
+      </section>
+      <button v-else type="button" class="mobile-login" @click="openLogin">
+        <el-icon><User /></el-icon> 登录网站
+      </button>
+    </aside>
+  </el-drawer>
 </template>
-
-<script setup name='SideNavBar'>
+<script setup name="SideNavBar">
 import { logout } from "@/api";
 import { useSiteStore } from "@/store/moudel/site.js";
 import { useUserStore } from "@/store/moudel/user.js";
-
+const route = useRoute();
 const router = useRouter();
 const siteStore = useSiteStore();
 const userStore = useUserStore();
 const { proxy } = getCurrentInstance();
-
-//控制框显示的方法
+const links = [
+  { path: "/", label: "首页", icon: "House" },
+  { path: "/archive", label: "文章归档", icon: "Calendar" },
+  { path: "/category", label: "文章分类", icon: "Folder" },
+  { path: "/tags", label: "文章标签", icon: "CollectionTag" },
+  { path: "/hot", label: "热门搜索", icon: "TrendCharts" },
+  { path: "/tools", label: "工具", icon: "Tools" },
+  { path: "/say", label: "说说", icon: "ChatDotRound" },
+  { path: "/message", label: "留言板", icon: "ChatLineRound" },
+  { path: "/link", label: "友情链接", icon: "Link" },
+  { path: "/about", label: "关于本站", icon: "InfoFilled" },
+];
 const dialogVisible = computed({
-  get() {
-    return siteStore.getNavBarDialogVisible;
-  },
-  set(value) {
-    siteStore.setNavBarDialogVisible(value);
-  },
+  get: () => siteStore.getNavBarDialogVisible,
+  set: (value) => siteStore.setNavBarDialogVisible(value),
 });
-
-function handleClike(val) {
-  siteStore.setNavBarDialogVisible(false);
-  router.push({ path: val });
-}
-function close() {
-  siteStore.setNavBarDialogVisible(false);
+function go(path) {
+  dialogVisible.value = false;
+  router.push(path);
 }
 function openLogin() {
+  dialogVisible.value = false;
   userStore.setLoginFlag(true);
 }
 async function handleLogout() {
   await logout();
   userStore.clearSession();
-  close();
+  dialogVisible.value = false;
   await router.replace("/");
   proxy.$modal.msgSuccess("注销成功");
 }
 </script>
-
-<style lang="scss" scoped>
-::v-deep(.el-drawer) {
-  width: 55% !important;
+<style lang="scss">
+.nav-drawer {
+  --el-drawer-padding-primary: 0;
+  width: min(360px, 88vw) !important;
+  background: var(--background-color);
 }
-
-a {
+.nav-drawer .el-drawer__body {
+  padding: 0;
+}
+.mobile-nav {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 20px;
+  box-sizing: border-box;
+  background: var(--background-color);
+  color: var(--text-color1);
+}
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 9px 4px 24px;
+  border-bottom: 1px solid var(--border-line);
+}
+.mobile-brand > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 4px;
+}
+.mobile-brand strong {
+  font-size: 16px;
+}
+.mobile-brand .el-avatar {
+  background: var(--accent-soft);
+  color: var(--theme-color);
+  font-weight: bold;
+}
+.mobile-brand span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.mobile-brand > button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 26px;
+}
+.mobile-nav-label {
+  margin: 23px 10px 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mobile-nav-links {
+  display: grid;
+  gap: 5px;
+}
+.mobile-nav-links a,
+.mobile-account button,
+.mobile-login {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
   color: var(--text-color);
+  text-decoration: none;
+  text-align: left;
 }
-
-.nav {
-  .warpper {
-    font-weight: 700;
-    font-size: 1.2rem;
-    background-color: var(--background-color);
-
-    .blogger-info {
-      padding: 10px 30px 0;
-      text-align: center;
-      z-index: 99;
-
-      ::v-deep(.el-avatar) {
-        width: 80px;
-        height: 80px;
-      }
-    }
-
-    .blog-info-wrapper {
-      display: flex;
-      align-items: center;
-      padding: 12px 10px 0;
-
-      .blog-info-data {
-        flex: 1;
-        line-height: 2;
-        text-align: center;
-
-        a {
-          text-decoration: none;
-        }
-      }
-    }
-
-    hr {
-      border: 2px dashed #d2ebfd;
-      margin: 20px 0;
-    }
-
-    .menu-container {
-      padding: 0 10px 40px;
-      overflow: scroll;
-
-      .menus-item {
-        a {
-          padding: 6px 30px;
-          display: block;
-          line-height: 2;
-          text-decoration: none;
-        }
-
-        i {
-          margin-right: 1rem;
-        }
-      }
-    }
-  }
+.mobile-nav-links a.active {
+  background: var(--accent-soft);
+  color: var(--theme-color);
+  font-weight: 600;
 }
-
-@keyframes sidebarItem {
-  0% {
-    transform: translateX(200px);
-  }
-
-  100% {
-    transform: translateX(0);
-  }
+.nav-arrow {
+  margin-left: auto;
+  color: var(--muted);
+  opacity: 0.6;
+}
+.mobile-account {
+  display: grid;
+  gap: 3px;
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-line);
+}
+.mobile-login {
+  margin-top: 20px;
+  background: var(--accent-soft);
+  color: var(--theme-color);
+  justify-content: center;
 }
 </style>

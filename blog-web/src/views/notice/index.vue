@@ -239,7 +239,7 @@ onBeforeUnmount(() => { revision++; });
     padding: 5px;
 
     .notice-container {
-      margin-top: 60px;
+      margin-top: calc(var(--header-height) + 16px);
       width: 100%;
 
       .avatar {
@@ -254,7 +254,7 @@ onBeforeUnmount(() => { revision++; });
   .sysnotice {
     .notice-container {
       margin-top: 80px;
-      width: 60%;
+      width: min(94%, 960px);
 
       .avatar {
         width: 50px;
@@ -266,9 +266,8 @@ onBeforeUnmount(() => { revision++; });
 
 .sysnotice {
   .notice-container {
-    padding: 20px;
-    display: flex;
-    border-radius: 5px;
+    box-sizing: border-box;
+    min-width: 0;
     color: var(--article-color);
 
     .clearBtn {
@@ -276,11 +275,11 @@ onBeforeUnmount(() => { revision++; });
     }
 
     .rigth-toolbar {
-      padding: 20px;
-      margin-left: 10px;
-      width: 100%;
+      padding: clamp(12px, 3vw, 28px);
+      border: 1px solid var(--border-line);
+      box-shadow: var(--shadow);
       background-color: var(--background-color);
-      border-radius: 5px;
+      border-radius: var(--radius);
 
       .rigth-top {
         padding-bottom: 5px;

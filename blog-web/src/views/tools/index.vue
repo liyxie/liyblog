@@ -106,7 +106,7 @@ async function readTextFile(event) {
 <style scoped>
 .tools-page {
   width: min(100% - 2rem, 72rem);
-  margin: 2rem auto;
+  margin: calc(var(--header-height) + 24px) auto 2rem;
   color: var(--text-color1);
 }
 
@@ -117,7 +117,8 @@ h1 {
 .text-tool {
   padding: clamp(1rem, 3vw, 2rem);
   border: 1px solid var(--pagination-border-color);
-  border-radius: 12px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
   background: var(--background-color);
 }
 

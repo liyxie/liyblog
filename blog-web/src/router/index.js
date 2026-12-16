@@ -99,7 +99,7 @@ const routes = [
             },
             {
                 path: "/chat",
-                component: () => import("@/views/chat/index.vue"),
+                redirect: "/",
             },
             {
                 path: "/msg",
@@ -144,6 +144,7 @@ router.beforeEach((to, from, next) => {
     }
     const siteStore = useSiteStore()
     siteStore.setSearchDialogVisible(false)
+    siteStore.setNavBarDialogVisible(false)
     next()
 })
 export default router;

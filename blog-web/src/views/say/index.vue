@@ -2,10 +2,7 @@
   <div class="say-main container" v-sy-loading="fullscreenLoading">
     <div class="say-containner">
       <div class="cover">
-        <img
-          src="https://www.img.liy1900.icu/www/blog/component/wallhaven-1k1kdv_1920x1080%20%281%29.png"
-          alt=""
-        />
+        <img src="@/assets/peaks.svg" alt="" />
         <div class="info">说说</div>
       </div>
       <div class="contentBox">
@@ -60,7 +57,7 @@
         />
       </div>
     </div>
-    <image-preview :img="images"></image-preview>
+    <image-preview hidden :img="images"></image-preview>
   </div>
 </template>
 <script setup name='Say'>
@@ -211,8 +208,9 @@ onMounted(() =>{
   }
 
   .say-containner {
+    box-sizing: border-box;
     padding: 10px;
-    margin-top: 80px;
+    margin-top: calc(var(--header-height) + 24px);
 
     .cover {
       width: 100%;
@@ -220,15 +218,17 @@ onMounted(() =>{
       position: relative;
 
       img {
-        border-radius: 5px;
+        border-radius: 10px;
         width: 100%;
         height: 100%;
+        object-fit: cover;
       }
 
       .info {
         position: absolute;
-        top: 50%;
-        left: 50%;
+        bottom: 24px;
+        left: 26px;
+        color: white;
         font-size: 25px;
         font-weight: 700;
       }
@@ -243,8 +243,9 @@ onMounted(() =>{
         padding: 10px;
         display: flex;
         margin-bottom: 10px;
-        border-radius: 5px;
+        border-radius: 10px;
         position: relative;
+        border: 1px solid var(--border-line);
         background-color: var(--background-color);
         overflow: hidden;
 
@@ -255,6 +256,8 @@ onMounted(() =>{
         }
 
         .rigthBox {
+          min-width: 0;
+          overflow-wrap: anywhere;
           padding-left: 10px;
           display: flex;
           flex-direction: column;
@@ -275,15 +278,15 @@ onMounted(() =>{
           }
 
           .grid-1 {
-            grid-template-columns: repeat(1, 0fr);
+            grid-template-columns: repeat(1, minmax(0, 1fr));
           }
 
           .grid-2 {
-            grid-template-columns: repeat(2, 0fr);
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
 
           .grid-3 {
-            grid-template-columns: repeat(3, 0fr);
+            grid-template-columns: repeat(3, minmax(0, 1fr));
           }
 
           .contentImg {
@@ -291,10 +294,11 @@ onMounted(() =>{
             margin-top: 10px;
 
             .imgBox {
+              max-width: 100%;
               overflow: hidden;
               margin-right: 5px;
               margin-bottom: 10px;
-              border-radius: 5px;
+              border-radius: 10px;
             }
 
             img {

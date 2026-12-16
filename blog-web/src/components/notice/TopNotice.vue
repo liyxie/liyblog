@@ -1,103 +1,53 @@
-<!-- 公告栏组件 -->
 <template>
-  <div class="message" ref="msgBox" id="message" v-if="showNotice">
-    <marquee
-      behavior="scroll"
-      direction="left"
-      ref="noticeRef"
-      scrollamount="6"
-      onmouseover="stop()"
-      onmouseout="start()"
-    >
-      <span class="msg" ref="scrollMsg">
-        <span class="title">
-          <svg-icon name="topNotice"></svg-icon>
-          公告 :
-        </span>
-        <span class="content" v-safe-html="siteStore.getWebInfo.bulletin"></span>
-        <span class="closeBtn hand-style " @click="closeMsg">
-          关闭 <el-icon><CloseBold /></el-icon> 
-        </span>
-      </span>
-    </marquee>
-  </div>
+  <aside
+    v-if="!dismissed && Number(site.webInfo.showBulletin) === 1 && site.webInfo.bulletin"
+    class="bulletin"
+  >
+    <el-icon><Bell /></el-icon>
+    <div v-safe-html="site.webInfo.bulletin"></div>
+    <button aria-label="关闭公告" @click="dismissed = true">
+      <el-icon><Close /></el-icon>
+    </button>
+  </aside>
 </template>
 
-<script setup name='NoticeBar'>
+<script setup>
 import { useSiteStore } from "@/store/moudel/site.js";
-import { storeToRefs } from "pinia"; //引入pinia转换
-
-
-const siteStore = useSiteStore();
-const webInfo = ref(siteStore.getWebInfo) ;
-const showNotice = storeToRefs(siteStore.getWebInfo.showBulletin == 1);
-const noticeRef = ref();
-
-
-function closeMsg() {
-  console.log("closeMsg")
-  var message = document.getElementById("message");
-  message.style.opacity = 0;
-  setTimeout(function () {
-    message.style.display = "none";
-  }, 500); 
-}
-function stop() {
-  clearInterval(noticeRef.value.mysetInterval);
-}
-function start() {
-  noticeRef.value.run();
-}
-
-
+const site = useSiteStore();
+const dismissed = ref(false);
 </script>
-<style scoped lang='scss'>
-.message {
-  z-index: 20;
-  width: 100%;
-  overflow: hidden;
+
+<style scoped>
+.bulletin {
   position: relative;
-  height: 30px;
-  line-height: 30px;
-  color: var(--text-color1);
-  top: 40px;
-  transition: all 0.5s linear;
-
-  .msg {
-    line-height: 30px;
-    font-size: 14px;
-    font-weight: 700;
-    // position: absolute;
-
-    .title {
-      margin-right: 15px;
-
-      svg {
-        width: 20px;
-        height: 20px;
-        vertical-align: -5px;
-      }
-    }
-
-    .content {
-      ::v-deep(a) {
-        text-decoration: none;
-        color: red;
-      }
-    }
-
-    .closeBtn {
-      margin-left: 15px;
-      font-weight: 400;
-      &:hover{
-        color: red;
-      }
-      i{
-        vertical-align: -3px;
-      }
-    }
-  }
+  top: calc(var(--header-height) + 10px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: var(--site-width);
+  margin: auto;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text-color);
+}
+.bulletin div {
+  flex: 1;
+  overflow-wrap: anywhere;
+  max-height: 120px;
+  overflow: auto;
+}
+.bulletin :deep(a) {
+  color: var(--theme-color);
+}
+button {
+  background: none;
+  color: inherit;
+  border: none;
+  font-size: 18px;
+  padding: 4px;
 }
 </style>
-
-

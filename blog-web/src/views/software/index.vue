@@ -71,8 +71,8 @@ function splitCover(param) {
 <style lang="scss" scoped>
 .software-container {
   .software-wapper {
-    margin-top: 80px;
-    width: 65%;
+    margin-top: calc(var(--header-height) + 24px);
+    width: min(94%, 1080px);
     .software-card {
       background-color: var(--background-color);
     }
@@ -83,6 +83,11 @@ function splitCover(param) {
       display: flex;
       padding: 10px;
       margin-bottom: 30px;
+      @media (max-width: 760px) {
+        flex-direction: column;
+        gap: 16px;
+        .right { margin-left: 0; overflow-wrap: anywhere; }
+      }
 
       .banner {
         min-width: 50%;

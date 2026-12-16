@@ -39,11 +39,11 @@ defineExpose({
   right: 0;
   bottom: 0;
   z-index: 9999;
-  background-color: rgba(24, 24, 24, 0.9);
+  background-color: color-mix(in srgb, var(--body-color) 92%, transparent);
 }
 .tips {
   font-family: "Open Sans";
-  color: #52b852;
+  color: var(--theme-color);
   font-size: 1rem;
   width: 100%;
   text-align: center;
@@ -54,8 +54,8 @@ defineExpose({
 .loader {
   width: 48px;
   height: 48px;
-  border: 4px solid rgba(82, 184, 82, 0.2);
-  border-top-color: #52b852;
+  border: 4px solid var(--border-line);
+  border-top-color: var(--theme-color);
   border-radius: 50%;
   position: absolute;
   left: 50%;

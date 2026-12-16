@@ -3,7 +3,7 @@
     <div class="user-warpper">
       <div class="userBox">
         <div class="backgroupImg">
-          <img v-lazy="user.bjCover" :key="user.bjCover" />
+          <ArticleCover class="user-banner" :src="user.bjCover" :id="user.id" />
 
           <el-row class="top-btn">
             <el-col :span="6">
@@ -72,7 +72,7 @@
         </div>
         <div class="user-item sy-display-flex-center">
           <div class="toolbar">
-            <img class="cover" :src="user.avatar" alt="" />
+            <el-avatar class="cover" :src="user.avatar">{{ user.nickname?.slice(0, 1) }}</el-avatar>
           </div>
           <div class="userInfo">
             <div class="nickname">
@@ -330,6 +330,7 @@
 </template>
 
 <script setup>
+import ArticleCover from "@/components/ArticleCover.vue";
 import {
   updateUserInfo,
   getUserInfo,
@@ -677,13 +678,13 @@ watch(() => user.value?.id, (id) => {
       }
     }
 
-    .backgroupImg img {
+    .backgroupImg .user-banner {
       height: 200px;
     }
 
     .user-item .toolbar {
       margin-left: 20px;
-      width: 100px;
+      width: 76px;
     }
 
     .sign {
@@ -717,13 +718,13 @@ watch(() => user.value?.id, (id) => {
       }
     }
 
-    .backgroupImg img {
+    .backgroupImg .user-banner {
       height: 400px;
     }
 
     .user-item .toolbar {
       margin-left: 50px;
-      width: 150px;
+      width: 120px;
     }
 
     .user-warpper {
@@ -787,10 +788,12 @@ watch(() => user.value?.id, (id) => {
   .user-warpper {
     display: flex;
     flex-direction: column;
-    margin-top: 80px;
+    margin-top: calc(var(--header-height) + 24px);
   }
 
   .userBox {
+    border-radius: var(--radius);
+    border: 1px solid var(--border-line);
     background-color: var(--background-color);
 
     .backgroupImg {
@@ -801,19 +804,14 @@ watch(() => user.value?.id, (id) => {
         width: 100%;
         position: absolute;
         top: 0;
+        padding: 8px 0;
+        border-radius: var(--radius) var(--radius) 0 0;
         display: flex;
-        background: linear-gradient(
-          90deg,
-          rgba(220, 233, 242, 0.5),
-          rgba(255, 255, 255, 0.5),
-          rgba(220, 233, 242, 0.4)
-        );
+        background: color-mix(in srgb, var(--background-color) 85%, transparent);
         text-align: center;
       }
 
-      img {
-        width: 100%;
-      }
+      .user-banner { border-radius: var(--radius) var(--radius) 0 0; }
 
       .more {
         position: absolute;
@@ -889,27 +887,30 @@ watch(() => user.value?.id, (id) => {
     }
 
     .user-item {
-      height: 80px;
-      margin-bottom: 20px;
+      min-height: 90px;
       position: relative;
 
       .toolbar {
         padding: 5px;
         background-color: var(--background-color);
-        border-radius: 5px;
+        border-radius: 50%;
+        flex: none;
+        aspect-ratio: 1;
         margin-top: -80px;
       }
 
       .cover {
-        object-fit: cover;
         width: 100%;
         height: 100%;
+        background: var(--accent-soft);
+        color: var(--theme-color);
+        font-size: 28px;
       }
 
       .userInfo {
         margin: 20px;
         color: var(--article-color);
-        font-style: italic;
+        overflow-wrap: anywhere;
 
         .nickname {
           margin-bottom: 10px;
@@ -923,43 +924,7 @@ watch(() => user.value?.id, (id) => {
           span {
             margin-right: 5px;
             font-weight: 700;
-            background: radial-gradient(
-              circle at 49.86% 48.37%,
-              #0090ff 0,
-              #0089ff 3.33%,
-              #3a82ff 6.67%,
-              #717aff 10%,
-              #9371fb 13.33%,
-              #ae67ef 16.67%,
-              #c45de1 20%,
-              #d652d2 23.33%,
-              #e448c2 26.67%,
-              #ef3eb0 30%,
-              #f7369e 33.33%,
-              #fd318c 36.67%,
-              #ff317a 40%,
-              #ff3569 43.33%,
-              #fd3d57 46.67%,
-              #f94646 50%,
-              #f35035 53.33%,
-              #ea5a22 56.67%,
-              #e16308 60%,
-              #d56d00 63.33%,
-              #c97500 66.67%,
-              #bb7d00 70%,
-              #ac8300 73.33%,
-              #9d8900 76.67%,
-              #8c8f00 80%,
-              #7a9300 83.33%,
-              #669700 86.67%,
-              #4f9b00 90%,
-              #309e0e 93.33%,
-              #00a029 96.67%,
-              #00a23d 100%
-            );
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
+            color: var(--theme-color);
           }
         }
 
@@ -1021,7 +986,7 @@ watch(() => user.value?.id, (id) => {
         color: var(--text-color);
 
         &:hover {
-          background-color: var(--theme-color);
+          background-color: var(--el-color-primary);
           color: #fff;
         }
       }

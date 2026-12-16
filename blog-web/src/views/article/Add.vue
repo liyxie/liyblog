@@ -6,13 +6,13 @@
         style="display: flex"
         :rules="rules"
         ref="formRef"
-        label-position="left"
+        :label-position="compact ? 'top' : 'left'"
         label-width="80px"
         :model="article"
       >
         <div class="article-left">
           <el-row :gutter="20">
-            <el-col :span="16">
+            <el-col :span="16" :xs="24">
               <el-form-item label="文章标题" prop="title">
                 <el-input v-model="article.title"></el-input>
               </el-form-item>
@@ -20,7 +20,7 @@
                 <el-input v-model="article.summary"></el-input>
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :span="8" :xs="24">
               <el-form-item label="封面图" prop="" class="articeAvatar">
                 <el-upload
                   class="avatar-uploader"
@@ -59,6 +59,12 @@
             <mavon-editor
               placeholder="输入文章内容..."
               style="height: 590px"
+              :subfield="!compact"
+              :default-open="compact ? 'edit' : 'preview'"
+              :box-shadow="false"
+              toolbars-background="var(--hover-color)"
+              editor-background="var(--background-color)"
+              preview-background="var(--body-color)"
               ref="md"
               v-model="article.contentMd"
               @imgAdd="imgAdd"
@@ -177,6 +183,7 @@
   </div>
 </template>
 <script setup name='newposts'>
+import { useMediaQuery } from "@vueuse/core";
 import { mavonEditor } from "mavon-editor";
 import "mavon-editor/dist/css/index.css";
 import { useUserStore } from "@/store/moudel/user.js";
@@ -219,6 +226,7 @@ const rules = {
 };
 const formRef = ref();
 const md = ref();
+const compact = useMediaQuery("(max-width: 760px)");
 const fullscreenLoading = ref(false);
 
 onBeforeRouteLeave((to, from, next) => {
@@ -369,7 +377,7 @@ handleInit();
 .article-add {
   display: flex;
   justify-content: center;
-  height: 100vh;
+  min-height: 100vh;
 
   @media screen and (max-width: 1118px) {
     padding: 0 5px;
@@ -386,7 +394,19 @@ handleInit();
   }
 
   .containner {
-    margin-top: 80px;
+    margin-top: calc(var(--header-height) + 20px);
+    box-sizing: border-box;
+    min-width: 0;
+    @media (max-width: 760px) {
+      .el-form { flex-direction: column; gap: 16px; }
+      .el-form .article-left, .el-form .article-right {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        box-sizing: border-box;
+        margin: 0;
+      }
+    }
     padding: 10px;
     color: var(--text-color);
 
@@ -409,7 +429,7 @@ handleInit();
         content: " ";
         width: 5px;
         height: 100%;
-        background: linear-gradient(to right, #ff00ff, #c2553a);
+        background: var(--theme-color);
         position: absolute;
         bottom: 0;
         left: 0;
@@ -419,11 +439,25 @@ handleInit();
     .article-left,
     .article-right .top,
     .bottom {
-      border-radius: 5px;
-      padding: 10px;
+      border: 1px solid var(--border-line);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    :deep(.v-note-wrapper) {
+      width: 100%;
+      min-width: 0;
+      border-color: var(--border-line);
+      background: var(--background-color);
+      color: var(--text-color);
+      .v-note-op { overflow-x: auto; }
+      .op-icon, textarea { color: var(--text-color); }
+      textarea { background: var(--background-color); }
+      .op-icon:hover, .op-icon.selected { color: var(--theme-color); background: var(--accent-soft); }
     }
 
     .article-left {
+      min-width: 0;
       background-color: var(--background-color);
       margin-right: 20px;
       width: 100%;
@@ -455,14 +489,14 @@ handleInit();
         text-align: center;
 
         .btn-tips {
-          color: #b5b5b5;
+          color: var(--muted);
           font-size: 0.75rem;
           margin-bottom: 1rem;
 
           &::before {
             content: "";
             display: inline-block;
-            background-color: #d8d8d8;
+            background-color: var(--border-line);
             width: 60px;
             height: 1px;
             margin: 0 12px;
@@ -472,7 +506,7 @@ handleInit();
           &::after {
             content: "";
             display: inline-block;
-            background-color: #d8d8d8;
+            background-color: var(--border-line);
             width: 60px;
             height: 1px;
             margin: 0 12px;
@@ -493,13 +527,14 @@ handleInit();
         .btnDraft {
           border-top-left-radius: 5px;
           border-bottom-left-radius: 5px;
-          background: linear-gradient(135deg, #60e464 10%, #5cb85b 100%);
+          background: var(--accent-soft);
+          color: var(--theme-color);
         }
 
         .btnSubmit {
           border-top-right-radius: 5px;
           border-bottom-right-radius: 5px;
-          background: linear-gradient(135deg, #59c3fb 10%, #268df7 100%);
+          background: var(--el-color-primary);
         }
 
         .noBtn {
@@ -521,6 +556,7 @@ handleInit();
     cursor: pointer;
     position: relative;
     overflow: hidden;
+    width: 100%;
     max-width: 200px;
     height: 100px;
     text-align: center;

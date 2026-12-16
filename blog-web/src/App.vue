@@ -35,8 +35,13 @@ import { useUserStore } from "@/store/moudel/user.js";
 const { proxy } = getCurrentInstance();
 const siteStore = useSiteStore();
 const userStore = useUserStore();
+watchEffect(() => {
+  const root = document.documentElement;
+  root.dataset.theme = siteStore.getTheme;
+  root.classList.toggle("dark", siteStore.isDark);
+});
+
 onMounted(() => {
-  document.documentElement.dataset.theme = siteStore.getTheme;
   document.addEventListener("copy", handleCopy);
   document.addEventListener("keydown", handleShortcut);
 });
@@ -57,7 +62,7 @@ function handleCopy(e) {
 }
 
 function handleShortcut(event) {
-  if (event.ctrlKey && event.key === "k") {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     siteStore.setSearchDialogVisible(true);
     event.preventDefault(); // 阻止默认行为
   }

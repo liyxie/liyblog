@@ -1,6 +1,6 @@
 .calendar-container {
   width: 97%;
-  margin: 43px auto 0 auto;
+  margin: calc(var(--header-height) + 24px) auto 0;
   display: flex;
   gap: 20px;
   min-height: calc(100vh - 150px);
@@ -17,7 +17,7 @@
 .empty{
   --el-empty-fill-color-1: var(--comment-box);
   --el-empty-fill-color-2: var(--comment-box);
-  --el-empty-fill-color-3: var(--article-table-back-color)
+  --el-empty-fill-color-3: var(--article-table-back-color);
   --el-empty-fill-color-4: var(--comment-box);
   --el-empty-fill-color-5: var(--comment-box);
   --el-empty-fill-color-6: var(--comment-box);
@@ -27,6 +27,7 @@
 }
 
 .event-panel {
+  box-sizing: border-box;
   flex: 1;
   max-width: 30%;
   min-width: 300px;
@@ -44,6 +45,7 @@
 }
 
 .calendar-panel {
+  min-width: 0;
   flex: 2;
   min-height: 600px;
   height: 100%;
@@ -142,7 +144,7 @@
 
 // Vue Cal 样式自定义
 :deep(.vuecal) {
-  --vuecal-primary-color: #bb261b;
+  --vuecal-primary-color: var(--el-color-primary);
   --vuecal-height: 100%;
   border-radius: 10px;
   overflow: hidden;
@@ -218,7 +220,7 @@
 
 // 暗黑模式适配
 :deep(.vuecal.vuecal--dark) {
-  --vuecal-primary-color: #bb261b;
+  --vuecal-primary-color: var(--el-color-primary);
   background-color: var(--el-bg-color, #ffffff);
 
   // 头部和工具栏
@@ -324,7 +326,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(255, 255, 255, 0.8);
+  background: color-mix(in srgb, var(--body-color) 85%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;

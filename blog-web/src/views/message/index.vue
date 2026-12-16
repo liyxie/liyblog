@@ -1,13 +1,7 @@
 <template>
   <div>
     <!-- banner -->
-    <div
-      class="message-banner"
-      style="
-        background: url('https://www.img.liy1900.icu/www/blog/component/0663.jpg') center
-          center / cover no-repeat;
-      "
-    >
+    <div class="message-banner">
       <!-- 弹幕输入框 -->
       <div class="message-container">
         <h1 class="message-title">留言板</h1>
@@ -123,7 +117,7 @@ onMounted(() => {
 <style lang="scss" scoped>
 ::v-deep(.el-input__wrapper) {
   border-radius: 50px !important;
-  opacity: 0.6 !important;
+  box-shadow: var(--shadow);
 }
 
 .message-banner {
@@ -132,12 +126,12 @@ onMounted(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #49b1f5;
+  background: linear-gradient(#0e1e3940, #111b35a6), url('@/assets/peaks.svg') center / cover;
   animation: header-effect 1s;
 
   .message-container {
     position: absolute;
-    width: 360px;
+    width: min(360px, 92%);
     top: 35%;
     left: 0;
     right: 0;
@@ -180,13 +174,13 @@ onMounted(() => {
     right: 0;
     bottom: 0;
     width: 100%;
-    height: 700px;
+    height: auto;
     .danmaku{
       height: 100%;
       width: 100%;
     }
     .barrage-items {
-      background: #000;
+      background: #101624b8;
       border-radius: 100px;
       color: #fff;
       padding: 5px 10px 5px 5px;

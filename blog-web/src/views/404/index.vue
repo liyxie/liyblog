@@ -53,7 +53,7 @@ onUnmounted(() => clearInterval(timer));
 }
 
 .body {
-    background-image: url("./images/star.svg"), linear-gradient(to bottom, #05007A, #4D007D);
+    background-image: url("./images/star.svg"), linear-gradient(to bottom, var(--body-color), var(--accent-soft));
     height: 100vh;
     margin: 0;
     background-attachment: fixed;
@@ -78,6 +78,7 @@ onUnmounted(() => clearInterval(timer));
     right: 0;
     top: 16vmin;
     width: 30vmin;
+    filter: drop-shadow(0 1px 4px #1c4c934d);
 }
 
 @media (max-width: 480px) and (min-width: 320px) {
@@ -93,7 +94,7 @@ onUnmounted(() => clearInterval(timer));
 }
 
 .title {
-    color: white;
+    color: var(--text-color1);
     font-family: "Nunito", sans-serif;
     font-weight: 600;
     text-align: center;
@@ -108,7 +109,7 @@ onUnmounted(() => clearInterval(timer));
 }
 
 .subtitle {
-    color: white;
+    color: var(--text-color1);
     font-family: "Nunito", sans-serif;
     font-weight: 400;
     text-align: center;
@@ -118,8 +119,8 @@ onUnmounted(() => clearInterval(timer));
 }
 
 .btn-back {
-    border: 1px solid white;
-    color: white;
+    border: 1px solid var(--theme-color);
+    color: var(--text-color1);
     height: 5vmin;
     padding: 12px;
     font-family: "Nunito", sans-serif;
@@ -128,8 +129,8 @@ onUnmounted(() => clearInterval(timer));
 }
 
 .btn-back:hover {
-    background: white;
-    color: #4D007D;
+    background: var(--el-color-primary);
+    color: white;
 }
 
 @media (max-width: 480px) and (min-width: 320px) {
