@@ -14,7 +14,8 @@
 - 复用现有生产 `application-prod.yml`、上传文件目录和日志目录。服务器上的 Compose `.env`、生产配置、上传文件与日志保存在 `/opt/liy-blog/06019c7/docker/`。更新和回滚时继续挂载这些目录。回滚需选用上一版本镜像标签与其 Compose 配置。使用 `docker compose up -d --wait` 核对后端、网关健康，不要重建数据库或清除持久化数据。
 - 上线前核对域名的 DNS、TLS 和 Nginx Proxy Manager 路由是否一致。当前生产网站 `www.liy1900.icu` 与后台 `admin.liy1900.icu` 均已配置代理和 TLS。
 - 系统文件存储配置 `b_system_file_config` 的 Qiniu URL 使用 `www.img.liy1900.icu`。该名称需要在 DNS 中指向 Qiniu 控制台显示的 CNAME，并启用 HTTPS 证书。当前 DNS 将其解析到博客服务器，Qiniu 图片 URL 尚未公网验收。不要把 Qiniu 上传 URL 改成指向博客服务器的本地 `/img/`。
-- 当前生产版本来自源码 `7d122f6`，运行镜像标签为 `7d122f6-icu`，发布目录为 `/opt/liy-blog/7d122f6-icu/`。上一版 `7d122f6` 可作为代码回滚目标。发布完成后更新这里的当前版本和回滚目标。
+- 当前网关源码为 `3d8d900`，镜像标签为 `3d8d900-icu`，发布目录为 `/opt/liy-blog/3d8d900-icu/`。本次从 `06019c7` 恢复了 `/tools` 和两端导航，仅更新网关。后端继续运行 `7d122f6-icu`。回滚网关可使用 `/opt/liy-blog/7d122f6-icu/docker/compose.yaml` 和 `7d122f6-icu` 镜像，回滚后将缺少工具页。
+- 当前 Compose 单独使用 `BLOG_GATEWAY_IMAGE_TAG` 指定网关版本，默认值为 `3d8d900-icu`，后端仍读取 `BLOG_IMAGE_TAG`。下次发布先对比当前线上源码和待发布分支的功能差异，用 `docker compose config --images` 核对两个标签。仅更新前端时可用 `docker compose up -d --wait --no-deps gateway`，沿用上述生产环境文件。发布后更新当前版本和回滚目标。
 - 首次连接检查命令为 `ssh -i "$env:USERPROFILE\.ssh\id_ed25519_win" aiagent@43.163.241.223 "whoami; id"`。
 
 ## 项目结构
