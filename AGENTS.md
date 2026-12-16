@@ -59,9 +59,11 @@
 
 ## 前端配置与开发入口
 
-- 门户的 `/tools` 文本处理页位于 `blog-web/src/views/tools/`，桌面入口在 `Header.vue`，移动入口在 `SideNavBar.vue`。首页侧栏的「工具」来自 `/v1/tool/`，单独维护外链。发布前检查两个导航入口和 `/tools` 直达，运行 `blog-web/tests/text-transform.test.js` 覆盖换行、Python 字典转换与 JSON 美化。
+- 门户双主题、组件分工和回归清单见 [blog-web/README.md](blog-web/README.md#主题和布局)。沿用 Pinia 的 `site.theme`，由 `App.vue` 同步根节点和 Element Plus 的深色模式。首页与分类、标签页共用 `ArticleList.vue`，首页筛选由 `views/home/FeedNav.vue` 在桌面和抽屉中复用。
+- 当前门户隐藏聊天室与打赏，旧 `/chat` 地址跳回首页。消息通知仍依赖 `api/im.js`，文章扫码验证仍使用公众号图片。验收时分开检查这些入口。
+- 门户的 `/tools` 文本处理页位于 `blog-web/src/views/tools/`，桌面入口在 `Header.vue`，移动入口在 `SideNavBar.vue`。首页侧栏的「工具」也链接到 `/tools`，另从 `/v1/tool/` 加载分组外链。发布前检查两个导航入口和 `/tools` 直达，运行 `blog-web/tests/text-transform.test.js` 覆盖换行、Python 字典转换与 JSON 美化。
 
-- 两个前端各自用 `VITE_APP_PORT` 设置开发端口，管理后台默认 `3000`，门户默认 `8000`。本地联调可在各自的 `.env.development.local` 设置 `VITE_APP_BASE_API=/api` 与 `VITE_APP_API_URL=http://127.0.0.1:8800/liy`。Vite 代理会去掉本地 API 前缀再转发。门户另设 `VITE_APP_WEBSOCKET_API=ws://127.0.0.1:8801/webSocket`。管理后台可通过 `VITE_MOCK_DEV_SERVER` 启用 Mock。
+- 两个前端各自用 `VITE_APP_PORT` 设置开发端口，管理后台默认 `3000`，门户默认 `8000`。本地联调可在各自的 `.env.development.local` 设置 `VITE_APP_BASE_API=/api` 与 `VITE_APP_API_URL=http://127.0.0.1:8800/liy`。Vite 代理会去掉本地 API 前缀再转发。单独联调聊天模块时另设 `VITE_APP_WEBSOCKET_API=ws://127.0.0.1:8801/webSocket`。管理后台可通过 `VITE_MOCK_DEV_SERVER` 启用 Mock。
 - 两端使用 `src/api/` 与各自的 `src/utils/request.*` 封装请求。管理后台从 localStorage 的 `accessToken` 读取 token，用户前台从 `token` Cookie 读取，两端均发送 `Authorization` 请求头。业务或 HTTP `401` 只影响对应请求使用的会话，管理后台跳转登录，门户清理会话。
 - 两端的 Vite 配置包含 Vue API、Element Plus 和组件自动导入。管理后台的动态菜单与路由权限见 `src/plugins/permission.ts` 和 `src/store/modules/permission.ts`，样式还使用 UnoCSS。门户用户资料在 Pinia 中按会话维护，页面刷新后通过后端恢复。
 - 门户路由见 `blog-web/src/router/index.js`。首页、分类和标签的列表分页沿用 `src/composables/useArticleList.js`，用户内容的 HTML 展示使用现有 `v-safe-html` 指令。日历组件使用 `vue-cal` v5。

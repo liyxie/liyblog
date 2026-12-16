@@ -1,6 +1,6 @@
 # Liy Blog
 
-Liy Blog 包含一个 Vue 3 博客前台、一个 TypeScript 管理后台和一个 Spring Boot 服务。前台提供文章、分类、标签、评论、聊天室和个人日历。导航栏的[文本处理工具](blog-web/README.md#文本处理工具)支持换行符替换、Python 字典转 JSON 和 JSON 美化。后台负责内容审核、站点配置、资源、缓存监控和定时任务。
+Liy Blog 包含一个 Vue 3 博客前台、一个 TypeScript 管理后台和一个 Spring Boot 服务。前台提供文章、分类、标签、评论和个人日历，支持[黑灰夜和白蓝主题](blog-web/README.md#主题和布局)。聊天室和打赏入口已隐藏，旧的 `/chat` 地址会跳转到首页。导航栏的[文本处理工具](blog-web/README.md#文本处理工具)支持换行符替换、Python 字典转 JSON 和 JSON 美化。后台负责内容审核、站点配置、资源、缓存监控和定时任务。
 
 ## 本地运行
 
@@ -22,12 +22,12 @@ java -jar liy-server/target/liy-blog.jar
 
 Redis 设置了密码时，同时设置 `SPRING_DATA_REDIS_PASSWORD`。开发环境配置见 `blog/liy-common/src/main/resources/application-dev.yml`。HTTP 默认监听 8800，应用路径为 `/liy`，聊天服务单独监听 8801。日志写入启动目录下的 `logs/`。接口文档在 `/liy/doc.html`；使用开发配置访问时可设置 `KNIFE4J_USERNAME`、`KNIFE4J_PASSWORD`。Druid 监控对应 `/liy/druid/` 及 `DRUID_LOGIN_USERNAME`、`DRUID_LOGIN_PASSWORD`。
 
-两个前端分别在各自目录创建 `.env.development.local`。下面的 HTTP 配置让 Vite 把本地 `/api` 请求转发到后端 `/liy`，避免误连历史部署。用户前台还需设置 WebSocket 地址。
+两个前端分别在各自目录创建 `.env.development.local`。下面的 HTTP 配置让 Vite 把本地 `/api` 请求转发到后端 `/liy`，避免误连历史部署。如需单独联调保留的聊天模块，再设置 WebSocket 地址。
 
 ```dotenv
 VITE_APP_BASE_API=/api
 VITE_APP_API_URL=http://127.0.0.1:8800/liy
-# blog-web 使用
+# 仅联调聊天模块时使用
 VITE_APP_WEBSOCKET_API=ws://127.0.0.1:8801/webSocket
 ```
 
@@ -44,9 +44,9 @@ VITE_APP_WEBSOCKET_API=ws://127.0.0.1:8801/webSocket
 | --- | --- | --- |
 | `blog` | `mvn clean package "-DskipTests=false"` | 运行回归测试，并生成 `liy-server/target/liy-blog.jar` |
 | `blog-admin` | `pnpm typecheck`、`pnpm test`、`pnpm build` | TypeScript 检查、交互逻辑测试和静态产物 `dist/` |
-| `blog-web` | `npm test`、`npm run build` | 分页与会话回归测试和静态产物 `dist/` |
+| `blog-web` | `npm test`、`npm run build` | 主题、文章分页、会话和文本处理回归测试及静态产物 `dist/` |
 
-Maven 普通打包默认跳过测试。父 POM 负责 Java 版本、测试依赖和资源复制，只有 `liy-server` 生成可直接启动的 Spring Boot JAR。前端生产构建使用各自的 `.env.production` 和本地覆盖文件。用户前台使用 History 路由，部署时将页面请求回退到前台的 `index.html`。管理后台使用 Hash 路由。HTTP API 与静态文件使用独立转发规则。HTTPS 页面经支持 Upgrade 的反向代理连接 `wss://` 聊天地址。
+Maven 普通打包默认跳过测试。父 POM 负责 Java 版本、测试依赖和资源复制，只有 `liy-server` 生成可直接启动的 Spring Boot JAR。前端生产构建使用各自的 `.env.production` 和本地覆盖文件。用户前台使用 History 路由，部署时将页面请求回退到前台的 `index.html`。管理后台使用 Hash 路由。HTTP API 与静态文件使用独立转发规则。聊天服务保留支持 Upgrade 的反向代理，连接 `wss://` 聊天地址。
 
 **升级已有生产部署时**，将自己的 `application-prod.yml` 放在 Java 进程工作目录下的 `config/` 中，并设置 `SPRING_PROFILES_ACTIVE=prod`。Spring Boot 启动时从该目录读取配置。生产配置文件已从 Maven 资源复制中排除，替换旧 JAR 前请先准备好外部配置。
 
@@ -63,7 +63,7 @@ Maven 普通打包默认跳过测试。父 POM 负责 Java 版本、测试依赖
 | `blog-admin/src` | TypeScript API、Pinia、动态路由、管理页面 |
 | `blog-web/src` | JavaScript API、会话、按需加载的页面与共享分页逻辑 |
 
-HTTP 接口通常返回 `ResponseResult`，业务成功码为 `200`。生成器下载成功时返回 ZIP 字节流。管理端从 localStorage 的 `accessToken` 读取凭据，用户端从 `token` Cookie 读取，两端都通过 `Authorization` 请求头调用后端。聊天在已登录的 HTTP 会话中申请 30 秒、单次使用的票据，再建立 WebSocket 连接。聊天消息的发送和撤回走 HTTP，提交成功后才推送。
+HTTP 接口通常返回 `ResponseResult`，业务成功码为 `200`。生成器下载成功时返回 ZIP 字节流。管理端从 localStorage 的 `accessToken` 读取凭据，用户端从 `token` Cookie 读取，两端都通过 `Authorization` 请求头调用后端。保留的聊天模块在已登录的 HTTP 会话中申请 30 秒、单次使用的票据，再建立 WebSocket 连接。聊天消息的发送和撤回走 HTTP，提交成功后才推送。
 
 当前仓库实现了 MySQL 文章搜索。本地、七牛、阿里云和腾讯云存储通过策略选择。本地上传优先使用后台配置的目录，缺省读取 `file.upload-folder`。媒体域名、对象存储桶和对应凭据需与选定策略一致。
 
