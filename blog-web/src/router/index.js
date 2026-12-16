@@ -91,6 +91,13 @@ const routes = [
                 }
             },
             {
+                path: "/tools",
+                component: () => import("@/views/tools/index.vue"),
+                meta: {
+                    title: "工具 · 文本处理"
+                }
+            },
+            {
                 path: "/chat",
                 component: () => import("@/views/chat/index.vue"),
             },

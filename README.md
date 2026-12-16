@@ -1,6 +1,6 @@
 # Liy Blog
 
-Liy Blog 包含一个 Vue 3 博客前台、一个 TypeScript 管理后台和一个 Spring Boot 服务。前台提供文章、分类、标签、评论、聊天室和个人日历；后台负责内容审核、站点配置、资源、缓存监控和定时任务。
+Liy Blog 包含一个 Vue 3 博客前台、一个 TypeScript 管理后台和一个 Spring Boot 服务。前台提供文章、分类、标签、评论、聊天室和个人日历。导航栏的[文本处理工具](blog-web/README.md#文本处理工具)支持换行符替换、Python 字典转 JSON 和 JSON 美化。后台负责内容审核、站点配置、资源、缓存监控和定时任务。
 
 ## 本地运行
 

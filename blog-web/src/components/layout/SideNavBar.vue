@@ -54,6 +54,11 @@
             </a>
           </div>
           <div class="menus-item">
+            <router-link to="/tools" @click="dialogVisible = false">
+              <el-icon><Tools /></el-icon>工具
+            </router-link>
+          </div>
+          <div class="menus-item">
             <a @click="handleClike('/about')">
               <el-icon><InfoFilled /></el-icon>关于
             </a>

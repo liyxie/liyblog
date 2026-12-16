@@ -102,6 +102,13 @@
             </router-link>
           </span>
         </li>
+        <li :class="path === '/tools' ? 'active' : ''">
+          <span>
+            <router-link to="/tools" class="hand-style">
+              <svg-icon name="edit"></svg-icon> 工具
+            </router-link>
+          </span>
+        </li>
         <!-- <li :class="path === '/message' ? 'active' : ''">
           <span>
             <router-link :to="'/message'" class="hand-style">
