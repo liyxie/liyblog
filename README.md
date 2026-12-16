@@ -69,4 +69,8 @@ HTTP 接口通常返回 `ResponseResult`，业务成功码为 `200`。生成器�
 
 文件上传接口 `POST /system/file/upload` 的成功响应中，`data.url` 用于预览或插入编辑器，`data.path` 是存储相对路径。两个前端与此接口应一起升级。读取历史数据时仍支持完整 URL，存量文件路径迁移由管理员另行发起。
 
+## 当前门户部署
+
+2026-12-16 已部署用户端门户提交 `aecbaa2`。生产网关镜像为 `liy-blog/gateway:aecbaa2-icu`，服务通过现有 Nginx Proxy Manager 路由提供网站和后台。后端继续使用 `liy-blog/backend:7d122f6-icu`，未更动 Redis、MySQL、上传目录、日志或生产配置。上一门户镜像 `liy-blog/gateway:3d8d900-icu` 保留回滚用途。发布记录和验收结果见[维护记录](note/maintenance.md#2026-12-16-门户发布)。
+
 本轮改动的兼容性说明与联调步骤见[维护记录](note/maintenance.md)。

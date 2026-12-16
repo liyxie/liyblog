@@ -36,4 +36,12 @@
 3. 对正在使用的存储策略上传一个测试媒体文件，打开返回的地址，再从后台删除。检查旧媒体能否访问。旧磁盘路径、变更过域名或桶的历史 URL 需要单独核对。
 4. 使用库中一张有单列主键的测试表，核对代码预览与 ZIP；用测试任务核对 Quartz 删除与重新启动。第三方登录、微信扫码、邮件和云桶权限需在配置了真实回调与凭据的环境验证。
 
-后续核库时还应关注阅读量从 Redis 写回 MySQL 的并发边界，以及旧数据的关联完整性。这两项需要真实数据分布和作业运行情况。本轮的构建、单测与模拟页面检查不能给出生产数据结论。
+后续核库时还应关注阅读量从 Redis 写回 MySQL 的并发边界，以及旧数据的关联完整性。这两项需要真实数据分布和作业运行情况。构建、单测与模拟页面检查不能给出生产数据结论。
+
+## 2026-12-16 门户发布
+
+- 源码提交 `aecbaa2` 已推送到 GitHub `main`。用户端门户镜像为 `liy-blog/gateway:aecbaa2-icu`，源码及 Compose 配置保存在 `/opt/liy-blog/aecbaa2-icu/`。生产 Compose 分开选择后端与门户镜像，`BLOG_GATEWAY_IMAGE_TAG` 使用 `aecbaa2-icu`，`BLOG_IMAGE_TAG` 继续使用 `7d122f6-icu`。
+- 这次只更新 `gateway` 服务，复用 `/opt/liy-blog/06019c7/docker/.env`。发布前 `docker compose config --images` 解析出门户镜像 `aecbaa2-icu` 和后端镜像 `7d122f6-icu`。Compose 的 `gateway` 服务健康检查通过，后端、Redis 和 MySQL 容器 ID 与发布前一致。没有改生产配置、上传文件、日志、数据库或反向代理容器。
+- DNS 查询的 `www.liy1900.icu` 和 `admin.liy1900.icu` 均指向 `43.163.241.223`。两个入口的 HTTPS 返回成功。反向代理仍将门户和后台分别转发到 `liy-blog-gateway` 的 8000 和 3000 端口。
+- 临时容器检查新镜像的 Nginx 配置、首页及 `/tools` History 路由、门户 `/assets/` 脚本、后台入口和门户转发的 `/liy/actuator/health`。生产 Edge 检查门户主题切换与记忆、真实文章读取、390px 移动端导航、工具页打开、旧 `/chat` 地址跳转以及后台登录页。门户站点配置和文章列表 API 均返回业务成功码 `200`。
+- 回滚时在 `/opt/liy-blog/aecbaa2-icu/docker/` 目录使用同一生产环境文件，改用 `/opt/liy-blog/3d8d900-icu/docker/compose.yaml` 执行 `docker compose -p liy-blog --env-file /opt/liy-blog/06019c7/docker/.env -f /opt/liy-blog/3d8d900-icu/docker/compose.yaml up -d --wait --no-deps gateway`。旧网关保留工具页，但会恢复聊天室和文章打赏入口。回滚完成后同时更新 Compose 默认标签和仓库发布记录。
